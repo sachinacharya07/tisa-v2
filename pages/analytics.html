@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Performance Analytics — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.perf-section{margin-bottom:24px}
+.pie-container{display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.pie-legend{flex:1;min-width:140px}
+.pie-legend-row{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.pie-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.pie-label{font-size:12px;font-weight:700;color:var(--ink2);flex:1}
+.pie-pct{font-size:11px;font-weight:800;color:var(--ink3);font-family:'Space Mono',monospace}
+.heatmap-hour{width:16px;height:16px;border-radius:3px;flex-shrink:0;cursor:pointer;transition:transform .1s}
+.heatmap-hour:hover{transform:scale(1.2)}
+.heatmap-row{display:flex;align-items:center;gap:4px;margin-bottom:4px}
+.heatmap-label{font-size:9px;font-weight:700;color:var(--ink3);width:32px;text-align:right;flex-shrink:0;font-family:'Space Mono',monospace}
+.insight-highlight{background:var(--pglow);border-left:3px solid var(--primary);padding:10px 14px;border-radius:0 12px 12px 0;margin-bottom:10px}
+.insight-highlight-text{font-size:12px;font-weight:700;color:var(--ink);line-height:1.5}
+.score-trend-bar{height:40px;border-radius:8px 8px 0 0;transition:height .5s;min-width:20px;position:relative;cursor:pointer}
+.score-trend-bar:hover::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;white-space:nowrap;margin-bottom:4px;pointer-events:none}
+.mood-matrix-cell{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;cursor:default}
+.pred-score-ring{width:120px;height:120px;position:relative;flex-shrink:0}
+.pdf-btn{display:flex;align-items:center;gap:6px}
+.filter-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-primary btn-sm pdf-btn" onclick="exportPDF()">📄 Export PDF</button>
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap" id="report-content">
+  <div class="page-header">
+    <div>
+      <h1>📊 Performance Analytics</h1>
+      <p>Deep insights into your study patterns, scores, and productivity</p>
+    </div>
+  </div>
+
+  <!-- Period filter -->
+  <div class="filter-row">
+    <span style="font-size:11px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:1.5px">Period:</span>
+    <button class="chip" onclick="setPeriod(7,this)">7 days</button>
+    <button class="chip active" onclick="setPeriod(30,this)">30 days</button>
+    <button class="chip" onclick="setPeriod(90,this)">3 months</button>
+    <button class="chip" onclick="setPeriod(365,this)">1 year</button>
+  </div>
+
+  <!-- Overview stats -->
+  <div class="stat-grid" id="overview-stats" style="margin-bottom:24px"></div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
+
+    <!-- Subject pie chart -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">🥧</span> Subject Time Breakdown</div>
+      <div class="pie-container">
+        <svg id="pie-svg" width="130" height="130" viewBox="0 0 130 130" style="flex-shrink:0"></svg>
+        <div class="pie-legend" id="pie-legend"></div>
+      </div>
+    </div>
+
+    <!-- Score trend -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">📈</span> Score Trend</div>
+      <div id="score-trend"></div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
+
+    <!-- Best study time heatmap -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">⏰</span> Best Study Times</div>
+      <div id="best-time-insight" class="insight-highlight" style="margin-bottom:12px">
+        <div class="insight-highlight-text" id="best-time-text">Analysing your peak hours...</div>
+      </div>
+      <div id="time-heatmap" style="overflow-x:auto"></div>
+    </div>
+
+    <!-- Mood vs performance -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">😊</span> Mood vs Performance</div>
+      <div id="mood-insight" class="insight-highlight" style="margin-bottom:12px">
+        <div class="insight-highlight-text" id="mood-text">Correlating mood with study hours...</div>
+      </div>
+      <div id="mood-chart"></div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px">
+
+    <!-- Predicted score -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">🔮</span> Score Predictor</div>
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <div class="pred-score-ring">
+          <svg viewBox="0 0 120 120" width="120" height="120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="var(--bg2)" stroke-width="12"/>
+            <circle cx="60" cy="60" r="50" fill="none" stroke="var(--primary)" stroke-width="12"
+              stroke-dasharray="314" stroke-dashoffset="314" stroke-linecap="round"
+              transform="rotate(-90 60 60)" id="pred-ring" style="transition:stroke-dashoffset 1s"/>
+          </svg>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center">
+            <div style="font-family:'Space Mono',monospace;font-size:20px;font-weight:900;color:var(--primary)" id="pred-pct">--</div>
+            <div style="font-size:9px;font-weight:700;color:var(--ink3)">predicted</div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:140px" id="pred-details"></div>
+      </div>
+      <div id="pred-advice" style="margin-top:12px"></div>
+    </div>
+
+    <!-- Weekly report -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">📋</span> Weekly Summary</div>
+      <div id="weekly-summary"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+let _period = 30;
+const COLORS = ['#5c7a3e','#c8527a','#1a6fa8','#c8682a','#7c5cbf','#4a7c59','#b84a5a','#a07840'];
+
+window.setPeriod = function(days, btn) {
+  _period = days;
+  document.querySelectorAll('.filter-row .chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+};
+
+function getStudyData() {
+  try { return JSON.parse(localStorage.getItem('tisa_data') || '{}').studyData || {}; } catch(e) { return {}; }
+}
+function getSubjectData() {
+  try { return JSON.parse(localStorage.getItem('tisa_data') || '{}').subjectData || {}; } catch(e) { return {}; }
+}
+function getTestHistory() {
+  try {
+    const d = JSON.parse(localStorage.getItem('tisa_ep_history') || '[]');
+    return d;
+  } catch(e) { return []; }
+}
+function getJournalEntries() {
+  try { return JSON.parse(localStorage.getItem('tisa_j2_v1') || '[]'); } catch(e) { return []; }
+}
+
+function getDatesInRange() {
+  const dates = [];
+  for (let i = _period - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    dates.push(d.toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+function renderAll() {
+  const sd = getStudyData();
+  const tests = getTestHistory();
+  const journal = getJournalEntries();
+  const dates = getDatesInRange();
+
+  // Filter data to period
+  const periodSD = {};
+  dates.forEach(d => { if (sd[d]) periodSD[d] = sd[d]; });
+  const totalSecs = Object.values(periodSD).reduce((a, v) => a + v, 0);
+  const studyDays = Object.values(periodSD).filter(v => v > 0).length;
+  const avgPerDay = studyDays ? Math.floor(totalSecs / studyDays) : 0;
+  const periodTests = tests.filter(t => t.ts && new Date(t.ts) >= new Date(Date.now() - _period * 86400000));
+  const avgScore = periodTests.length ? Math.round(periodTests.reduce((a, t) => a + (t.pct || 0), 0) / periodTests.length) : 0;
+
+  // Overview
+  document.getElementById('overview-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-num">${fmtSecs(totalSecs)}</div><div class="stat-lbl">Total Study</div></div>
+    <div class="stat-box"><div class="stat-num">${studyDays}</div><div class="stat-lbl">Days Active</div></div>
+    <div class="stat-box"><div class="stat-num">${fmtSecs(avgPerDay)}</div><div class="stat-lbl">Avg / Day</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:${avgScore>=70?'var(--success)':avgScore>=50?'var(--warn)':'var(--danger)'}">
+      ${periodTests.length ? avgScore + '%' : 'N/A'}</div><div class="stat-lbl">Avg Score</div></div>
+    <div class="stat-box"><div class="stat-num">${periodTests.length}</div><div class="stat-lbl">Tests Taken</div></div>`;
+
+  renderPieChart(sd, dates);
+  renderScoreTrend(tests);
+  renderTimeHeatmap(sd, dates);
+  renderMoodChart(journal);
+  renderScorePredictor(sd, tests, dates);
+  renderWeeklySummary(sd, dates);
+}
+
+function renderPieChart(sd, dates) {
+  // Get subject breakdown from subjectData or estimate
+  const subjData = getSubjectData();
+  const subjectTotals = {};
+  dates.forEach(d => {
+    if (subjData[d]) {
+      Object.entries(subjData[d]).forEach(([subj, secs]) => {
+        subjectTotals[subj] = (subjectTotals[subj] || 0) + secs;
+      });
+    }
+  });
+
+  // Fallback if no subject data
+  if (!Object.keys(subjectTotals).length) {
+    const total = dates.reduce((a, d) => a + (sd[d] || 0), 0);
+    if (total) subjectTotals['General'] = total;
+  }
+
+  const entries = Object.entries(subjectTotals).sort((a, b) => b[1] - a[1]).slice(0, 7);
+  const total = entries.reduce((a, [, v]) => a + v, 0);
+  if (!total) {
+    document.getElementById('pie-svg').innerHTML = '';
+    document.getElementById('pie-legend').innerHTML = '<div class="empty-state">No study data yet</div>';
+    return;
+  }
+
+  // Draw SVG pie
+  const cx = 65, cy = 65, r = 52;
+  let startAngle = -Math.PI / 2;
+  let paths = '', cx2, cy2;
+
+  const svgPaths = entries.map(([subj, secs], i) => {
+    const pct = secs / total;
+    const angle = pct * 2 * Math.PI;
+    const x1 = cx + r * Math.cos(startAngle);
+    const y1 = cy + r * Math.sin(startAngle);
+    const endAngle = startAngle + angle;
+    const x2 = cx + r * Math.cos(endAngle);
+    const y2 = cy + r * Math.sin(endAngle);
+    const large = angle > Math.PI ? 1 : 0;
+    const path = `<path d="M${cx},${cy} L${x1},${y1} A${r},${r} 0 ${large},1 ${x2},${y2} Z" fill="${COLORS[i % COLORS.length]}" opacity="0.9" stroke="var(--surface)" stroke-width="2"><title>${subj}: ${Math.round(pct*100)}%</title></path>`;
+    startAngle = endAngle;
+    return path;
+  });
+  document.getElementById('pie-svg').innerHTML = svgPaths.join('') + `<circle cx="${cx}" cy="${cy}" r="22" fill="var(--surface)"/>`;
+
+  // Legend
+  document.getElementById('pie-legend').innerHTML = entries.map(([subj, secs], i) => `
+    <div class="pie-legend-row">
+      <div class="pie-dot" style="background:${COLORS[i%COLORS.length]}"></div>
+      <div class="pie-label">${_esc(subj.substring(0,14))}</div>
+      <div class="pie-pct">${Math.round((secs/total)*100)}%</div>
+    </div>`).join('');
+}
+
+function renderScoreTrend(tests) {
+  const container = document.getElementById('score-trend');
+  if (!tests.length) { container.innerHTML = '<div class="empty-state">No test results yet</div>'; return; }
+  const recent = tests.slice(0, 10).reverse();
+  const maxScore = 100;
+  const barHeight = 100;
+  const bars = recent.map((t, i) => {
+    const h = Math.round((t.pct / maxScore) * barHeight);
+    const col = t.pct >= 80 ? 'var(--success)' : t.pct >= 60 ? 'var(--primary)' : t.pct >= 40 ? 'var(--warn)' : 'var(--danger)';
+    return `<div style="display:flex;flex-direction:column;align-items:center;gap:3px;flex:1">
+      <div style="font-size:9px;font-weight:800;color:${col}">${t.pct}%</div>
+      <div style="width:100%;max-width:32px;height:${barHeight}px;background:var(--bg2);border-radius:6px;overflow:hidden;position:relative">
+        <div style="position:absolute;bottom:0;width:100%;height:${h}px;background:${col};border-radius:6px;transition:height .8s"></div>
+      </div>
+      <div style="font-size:8px;font-weight:700;color:var(--ink3);text-align:center;max-width:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${_esc((t.subject||'').substring(0,6))}</div>
+    </div>`;
+  }).join('');
+  container.innerHTML = `<div style="display:flex;gap:4px;align-items:flex-end;height:${barHeight+40}px">${bars}</div>`;
+}
+
+function renderTimeHeatmap(sd, dates) {
+  // Simulate hourly data (real app would track per-hour)
+  // For now show day-of-week heatmap
+  const dayTotals = [0,0,0,0,0,0,0]; // Sun-Sat
+  dates.forEach(d => {
+    if (sd[d] > 0) {
+      const dow = new Date(d).getDay();
+      dayTotals[dow] += sd[d];
+    }
+  });
+  const maxDay = Math.max(...dayTotals, 1);
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const bestDay = days[dayTotals.indexOf(Math.max(...dayTotals))];
+  const worstDay = days[dayTotals.indexOf(Math.min(...dayTotals))];
+
+  document.getElementById('best-time-text').textContent = `You study most on ${bestDay}s and least on ${worstDay}s`;
+
+  document.getElementById('time-heatmap').innerHTML = `
+    <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
+      ${days.map((day, i) => {
+        const intensity = dayTotals[i] / maxDay;
+        const bg = intensity > 0.8 ? 'var(--primary)' :
+                   intensity > 0.5 ? 'color-mix(in srgb,var(--primary) 60%,var(--bg2))' :
+                   intensity > 0.2 ? 'color-mix(in srgb,var(--primary) 30%,var(--bg2))' : 'var(--bg2)';
+        const h = fmtSecs(dayTotals[i]);
+        return `<div style="text-align:center">
+          <div style="width:36px;height:36px;border-radius:10px;background:${bg};margin-bottom:4px" title="${day}: ${h}"></div>
+          <div style="font-size:9px;font-weight:700;color:var(--ink3)">${day}</div>
+          <div style="font-size:8px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace">${h}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function renderMoodChart(journal) {
+  const moodEntries = journal.filter(e => e.mood && (e.type === 'log' || e.type === 'reflect'));
+  if (!moodEntries.length) {
+    document.getElementById('mood-text').textContent = 'Add mood to journal entries for correlation';
+    document.getElementById('mood-chart').innerHTML = '<div class="empty-state" style="padding:20px">Log your mood in the journal to see this</div>';
+    return;
+  }
+
+  const moodAvg = {};
+  moodEntries.forEach(e => {
+    if (!moodAvg[e.mood]) moodAvg[e.mood] = { stars: 0, count: 0 };
+    moodAvg[e.mood].stars += e.stars || 3;
+    moodAvg[e.mood].count++;
+  });
+
+  const sorted = Object.entries(moodAvg).map(([mood, d]) => ({ mood, avg: (d.stars / d.count).toFixed(1), count: d.count })).sort((a, b) => b.avg - a.avg);
+  const bestMood = sorted[0];
+  document.getElementById('mood-text').textContent = `You're most productive when ${bestMood?.mood || '🔥'} (avg ${bestMood?.avg || '--'} ⭐)`;
+
+  document.getElementById('mood-chart').innerHTML = sorted.map(m => `
+    <div class="chart-bar-row" style="margin-bottom:8px">
+      <div style="width:30px;font-size:18px;flex-shrink:0">${_esc(m.mood)}</div>
+      <div style="flex:1;height:8px;background:var(--bg2);border-radius:20px;overflow:hidden">
+        <div style="height:100%;width:${(m.avg/5)*100}%;background:var(--primary);border-radius:20px"></div>
+      </div>
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace;width:28px;text-align:right">${m.avg}⭐</div>
+    </div>`).join('');
+}
+
+function renderScorePredictor(sd, tests, dates) {
+  const detailEl = document.getElementById('pred-details');
+  const advEl = document.getElementById('pred-advice');
+
+  if (!tests.length || !Object.keys(sd).length) {
+    detailEl.innerHTML = '<div style="font-size:12px;color:var(--ink3)">Take some tests and track study time to see score predictions</div>';
+    advEl.innerHTML = '';
+    return;
+  }
+
+  // Linear regression: study hours → score
+  const recent = tests.slice(0, 15);
+  const avgScore = Math.round(recent.reduce((a, t) => a + (t.pct || 0), 0) / recent.length);
+  const recentHours = dates.slice(-7).reduce((a, d) => a + (sd[d] || 0), 0) / 3600;
+  const dailyGoalH = parseFloat(localStorage.getItem('tisa_daily_goal') || '7');
+
+  // Simple prediction: if studying at goal pace, extrapolate score improvement
+  const paceRatio = recentHours / (dailyGoalH * 7);
+  let predicted = Math.min(100, Math.round(avgScore * (0.7 + paceRatio * 0.5)));
+
+  // Animate ring
+  const offset = 314 * (1 - predicted / 100);
+  document.getElementById('pred-ring').style.strokeDashoffset = offset;
+  document.getElementById('pred-pct').textContent = predicted + '%';
+
+  const trend = predicted > avgScore ? '↗ Improving' : predicted < avgScore ? '↘ Declining' : '→ Stable';
+  const trendCol = predicted > avgScore ? 'var(--success)' : predicted < avgScore ? 'var(--danger)' : 'var(--warn)';
+  detailEl.innerHTML = `
+    <div class="stat-box" style="margin-bottom:8px"><div class="stat-num">${avgScore}%</div><div class="stat-lbl">Current Avg</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:${trendCol}">${trend}</div><div class="stat-lbl">Trajectory</div></div>`;
+
+  const advice = paceRatio >= 0.9 ? '🌟 Keep this pace — you\'re on track for strong results!' :
+    paceRatio >= 0.6 ? '📚 Increase your daily hours slightly to boost your predicted score.' :
+    '⚠️ Study time is below goal. Consider adding 1–2 more hours daily.';
+  advEl.innerHTML = `<div class="insight-highlight"><div class="insight-highlight-text">${advice}</div></div>`;
+}
+
+function renderWeeklySummary(sd, dates) {
+  const thisWeek = dates.slice(-7);
+  const prevWeek = dates.slice(-14, -7);
+  const thisTotal = thisWeek.reduce((a, d) => a + (sd[d] || 0), 0);
+  const prevTotal = prevWeek.reduce((a, d) => a + (sd[d] || 0), 0);
+  const change = prevTotal ? Math.round(((thisTotal - prevTotal) / prevTotal) * 100) : 0;
+  const bestDay = thisWeek.reduce((best, d) => (sd[d] || 0) > (sd[best] || 0) ? d : best, thisWeek[0]);
+
+  document.getElementById('weekly-summary').innerHTML = `
+    <div class="stat-grid" style="margin-bottom:12px">
+      <div class="stat-box"><div class="stat-num">${fmtSecs(thisTotal)}</div><div class="stat-lbl">This Week</div></div>
+      <div class="stat-box"><div class="stat-num" style="color:${change>=0?'var(--success)':'var(--danger)'}">${change>=0?'+':''}${change}%</div><div class="stat-lbl">vs Last Week</div></div>
+    </div>
+    <div style="font-size:12px;color:var(--ink2);line-height:1.7">
+      Best day: <strong>${new Date(bestDay).toLocaleDateString('en-IN',{weekday:'long'})}</strong> 
+      (${fmtSecs(sd[bestDay]||0)})<br>
+      ${thisTotal > prevTotal ? '📈 Better than last week — great momentum!' : thisTotal === prevTotal ? '→ Same as last week' : '📉 Down from last week — try to add a session tomorrow'}
+    </div>`;
+}
+
+// Export PDF
+window.exportPDF = function() {
+  const content = document.getElementById('report-content');
+  const clone = content.cloneNode(true);
+  clone.querySelector('.filter-row')?.remove();
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><title>TISA Performance Report</title>
+  <style>body{font-family:sans-serif;padding:20px;color:#1a1c16}h1{color:#5c7a3e}
+  .card{border:1px solid #ddd;border-radius:8px;padding:16px;margin-bottom:16px}
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .stat-box{background:#f5f5f5;padding:10px;border-radius:6px;text-align:center}
+  .stat-num{font-size:20px;font-weight:900;color:#5c7a3e}
+  .stat-lbl{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#888}
+  </style></head><body>${clone.innerHTML}</body></html>`);
+  win.document.close();
+  setTimeout(() => { win.print(); }, 500);
+};
+
+// Init
+renderAll();
+</script>
+</body>
+</html>

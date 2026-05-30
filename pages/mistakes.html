@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Mistake Analyser — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.mistake-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;margin-bottom:10px;cursor:pointer;transition:all .18s}
+.mistake-card:hover{border-color:var(--primary);transform:translateY(-1px)}
+.mistake-type{font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;padding:3px 9px;border-radius:20px;display:inline-block;margin-bottom:6px}
+.mt-concept{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+.mt-careless{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn)}
+.mt-formula{background:color-mix(in srgb,var(--primary) 12%,transparent);color:var(--primary)}
+.mt-time{background:color-mix(in srgb,var(--success) 12%,transparent);color:var(--success)}
+.mt-misread{background:var(--bg2);color:var(--ink3)}
+.pattern-card{background:var(--bg);border:1.5px solid var(--border2);border-radius:14px;padding:16px;margin-bottom:10px}
+.pattern-icon{font-size:28px;margin-bottom:8px;display:block}
+.insight-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border2)}
+.insight-row:last-child{border-bottom:none}
+.insight-bullet{width:8px;height:8px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:5px}
+.chart-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.chart-bar-label{font-size:11px;font-weight:700;color:var(--ink2);width:100px;flex-shrink:0;text-align:right}
+.chart-bar-track{flex:1;height:10px;background:var(--bg2);border-radius:20px;overflow:hidden}
+.chart-bar-fill{height:100%;background:var(--primary);border-radius:20px;transition:width .6s}
+.chart-bar-count{font-size:11px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace;width:24px;text-align:right}
+.no-data-state{text-align:center;padding:48px 20px;color:var(--ink3)}
+.action-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:var(--bg);border-radius:12px;margin-bottom:8px;border:1px solid var(--border2)}
+.action-num{width:22px;height:22px;border-radius:50%;background:var(--primary);color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div>
+      <h1>🔍 AI Mistake Analyser</h1>
+      <p>Finds patterns in your mistakes so you can fix the root cause, not just symptoms</p>
+    </div>
+    <div class="page-header-actions">
+      <button class="btn btn-primary" id="analyse-btn" onclick="runAnalysis()">✨ Run Analysis</button>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="card" id="loading-card" style="display:none;text-align:center;padding:48px">
+    <div class="ai-thinking" style="justify-content:center;margin-bottom:12px">
+      <div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div>
+    </div>
+    <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">Analysing your mistake patterns...</div>
+    <div style="font-size:12px;color:var(--ink3)" id="analysis-status">Loading your journal entries</div>
+  </div>
+
+  <!-- No data state -->
+  <div id="no-data-state" style="display:none">
+    <div class="card no-data-state">
+      <span class="empty-state-icon">📔</span>
+      <h3>No mistake entries found</h3>
+      <p style="margin-bottom:16px">Add mistakes to your Study Journal first — go to Journal → ❌ Mistake tab</p>
+      <button class="btn btn-primary" onclick="window.location.href='../index.html'">Open Journal</button>
+    </div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="results-panel" style="display:none">
+
+    <!-- Overview stats -->
+    <div class="stat-grid" id="overview-stats" style="margin-bottom:20px"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+
+      <!-- Mistake type breakdown -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">📊</span> Mistake Type Breakdown</div>
+        <div id="type-chart"></div>
+      </div>
+
+      <!-- Subject breakdown -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">📚</span> By Subject</div>
+        <div id="subject-chart"></div>
+      </div>
+    </div>
+
+    <!-- AI Patterns -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">🧠</span> AI Pattern Analysis</div>
+      <div id="ai-patterns"></div>
+    </div>
+
+    <!-- Action plan -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">🎯</span> Personalised Action Plan</div>
+      <div id="action-plan"></div>
+    </div>
+
+    <!-- Recent mistakes list -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">📋</span> Recent Mistakes</div>
+      <div id="mistakes-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+let _mistakes = [];
+
+async function loadMistakes() {
+  // Load from TISA v1 journal (tisa_j2_v1) and new journal (tisa_j2_entries)
+  let entries = [];
+  const keys = ['tisa_j2_v1', 'tisa_j2_entries'];
+  keys.forEach(k => {
+    try {
+      const d = JSON.parse(localStorage.getItem(k) || '[]');
+      entries.push(...d.filter(e => e.type === 'mistake'));
+    } catch(e) {}
+  });
+  return entries.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+window.runAnalysis = async function() {
+  document.getElementById('analyse-btn').disabled = true;
+  document.getElementById('loading-card').style.display = 'block';
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('no-data-state').style.display = 'none';
+
+  const statusMsgs = ['Loading your journal entries', 'Counting mistake types', 'Finding patterns', 'Generating insights', 'Building action plan'];
+  let si = 0;
+  const t = setInterval(() => {
+    document.getElementById('analysis-status').textContent = statusMsgs[si++ % statusMsgs.length];
+  }, 1200);
+
+  _mistakes = await loadMistakes();
+
+  if (!_mistakes.length) {
+    clearInterval(t);
+    document.getElementById('loading-card').style.display = 'none';
+    document.getElementById('no-data-state').style.display = 'block';
+    document.getElementById('analyse-btn').disabled = false;
+    return;
+  }
+
+  // Build stats locally
+  const typeCounts = {}, subjectCounts = {};
+  _mistakes.forEach(m => {
+    const mt = m.misType || 'Unknown'; typeCounts[mt] = (typeCounts[mt] || 0) + 1;
+    const ms = m.subject || 'General'; subjectCounts[ms] = (subjectCounts[ms] || 0) + 1;
+  });
+
+  // Run AI analysis
+  let aiAnalysis = null;
+  const mistakeSummary = _mistakes.slice(0, 30).map(m =>
+    `Subject: ${m.subject || 'Unknown'} | Type: ${m.misType || 'Unknown'} | What: ${(m.what || '').substring(0, 100)} | Why: ${(m.why || '').substring(0, 80)}`
+  ).join('\n');
+
+  try {
+    const prompt = `Analyse these student mistake patterns and provide insights. Be specific and actionable.
+
+Mistakes data (${_mistakes.length} total):
+${mistakeSummary}
+
+Type distribution: ${JSON.stringify(typeCounts)}
+Subject distribution: ${JSON.stringify(subjectCounts)}
+
+Provide analysis as JSON:
+{
+  "topPatterns": [
+    {"icon": "🧠", "title": "...", "description": "...", "frequency": "...", "severity": "high|medium|low"}
+  ],
+  "actionPlan": [
+    {"step": 1, "action": "...", "subject": "...", "technique": "..."}
+  ],
+  "weeklyTrend": "improving|worsening|stable",
+  "biggestWeakness": "...",
+  "biggestStrength": "...",
+  "studyAdvice": "..."
+}`;
+
+    aiAnalysis = await window.tisaAIJson(prompt);
+  } catch(e) {
+    console.warn('AI analysis failed, showing local stats only');
+  }
+
+  clearInterval(t);
+  document.getElementById('loading-card').style.display = 'none';
+  document.getElementById('analyse-btn').disabled = false;
+  renderResults(typeCounts, subjectCounts, aiAnalysis);
+};
+
+function renderResults(typeCounts, subjectCounts, ai) {
+  document.getElementById('results-panel').style.display = 'block';
+
+  // Overview stats
+  const total = _mistakes.length;
+  const subjects = Object.keys(subjectCounts).length;
+  const topType = Object.entries(typeCounts).sort((a,b) => b[1]-a[1])[0]?.[0] || 'N/A';
+  document.getElementById('overview-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-num">${total}</div><div class="stat-lbl">Total Mistakes</div></div>
+    <div class="stat-box"><div class="stat-num">${subjects}</div><div class="stat-lbl">Subjects</div></div>
+    <div class="stat-box"><div class="stat-num" style="font-size:14px">${_esc(topType.substring(0,10))}</div><div class="stat-lbl">Top Type</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:${ai?.weeklyTrend === 'improving' ? 'var(--success)' : ai?.weeklyTrend === 'worsening' ? 'var(--danger)' : 'var(--warn)'}">
+      ${ai?.weeklyTrend === 'improving' ? '↗' : ai?.weeklyTrend === 'worsening' ? '↘' : '→'}
+    </div><div class="stat-lbl">Trend</div></div>`;
+
+  // Type chart
+  const maxType = Math.max(...Object.values(typeCounts), 1);
+  const typeColors = { 'Concept gap': 'var(--danger)', 'Careless error': 'var(--warn)', 'Formula error': 'var(--primary)', 'Time pressure': 'var(--success)', 'Misread question': 'var(--ink3)' };
+  document.getElementById('type-chart').innerHTML = Object.entries(typeCounts)
+    .sort((a,b) => b[1]-a[1])
+    .map(([type, count]) => `
+      <div class="chart-bar-row">
+        <div class="chart-bar-label">${_esc(type.substring(0,12))}</div>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${(count/maxType)*100}%;background:${typeColors[type]||'var(--primary)'}"></div></div>
+        <div class="chart-bar-count">${count}</div>
+      </div>`).join('');
+
+  // Subject chart
+  const maxSubj = Math.max(...Object.values(subjectCounts), 1);
+  document.getElementById('subject-chart').innerHTML = Object.entries(subjectCounts)
+    .sort((a,b) => b[1]-a[1])
+    .map(([subj, count]) => `
+      <div class="chart-bar-row">
+        <div class="chart-bar-label">${_esc(subj.substring(0,12))}</div>
+        <div class="chart-bar-track"><div class="chart-bar-fill" style="width:${(count/maxSubj)*100}%"></div></div>
+        <div class="chart-bar-count">${count}</div>
+      </div>`).join('');
+
+  // AI patterns
+  if (ai?.topPatterns?.length) {
+    document.getElementById('ai-patterns').innerHTML = ai.topPatterns.map(p => `
+      <div class="pattern-card">
+        <span class="pattern-icon">${_esc(p.icon || '🔍')}</span>
+        <div style="font-size:14px;font-weight:800;color:var(--ink);margin-bottom:4px">${_esc(p.title || '')}</div>
+        <div style="font-size:12px;color:var(--ink2);line-height:1.6;margin-bottom:6px">${_esc(p.description || '')}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <span class="badge ${p.severity === 'high' ? 'badge-danger' : p.severity === 'medium' ? 'badge-warn' : 'badge-success'}">${_esc(p.severity || 'medium')}</span>
+          ${p.frequency ? `<span class="badge badge-neutral">${_esc(p.frequency)}</span>` : ''}
+        </div>
+      </div>`).join('');
+  } else {
+    document.getElementById('ai-patterns').innerHTML = `<div style="font-size:13px;color:var(--ink2)">
+      ${_mistakes.length < 5 ? 'Add more mistakes to get AI pattern analysis (minimum 5 needed)' : 'AI analysis unavailable — check your connection'}
+    </div>`;
+  }
+
+  // Action plan
+  if (ai?.actionPlan?.length) {
+    document.getElementById('action-plan').innerHTML = ai.actionPlan.map(item => `
+      <div class="action-item">
+        <div class="action-num">${item.step}</div>
+        <div>
+          <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:2px">${_esc(item.action || '')}</div>
+          <div style="font-size:11px;color:var(--ink3)">${item.subject ? '📚 '+_esc(item.subject) : ''} ${item.technique ? '· 🔧 '+_esc(item.technique) : ''}</div>
+        </div>
+      </div>`).join('');
+  } else {
+    // Fallback local action plan
+    const topSubject = Object.entries(subjectCounts).sort((a,b)=>b[1]-a[1])[0]?.[0];
+    document.getElementById('action-plan').innerHTML = `
+      <div class="action-item"><div class="action-num">1</div><div style="font-size:13px;font-weight:700;color:var(--ink)">Focus extra revision on ${_esc(topSubject || 'your weakest subject')}</div></div>
+      <div class="action-item"><div class="action-num">2</div><div style="font-size:13px;font-weight:700;color:var(--ink)">For each ${_esc(Object.keys(typeCounts).sort((a,b)=>typeCounts[b]-typeCounts[a])[0] || 'mistake type')}, create a dedicated flashcard</div></div>
+      <div class="action-item"><div class="action-num">3</div><div style="font-size:13px;font-weight:700;color:var(--ink)">Review this mistake log weekly and look for repeating patterns</div></div>`;
+  }
+
+  // Recent mistakes
+  document.getElementById('mistakes-list').innerHTML = _mistakes.slice(0, 10).map(m => {
+    const typeClass = { 'Concept gap':'mt-concept','Careless error':'mt-careless','Formula error':'mt-formula','Time pressure':'mt-time','Misread question':'mt-misread' }[m.misType] || 'mt-concept';
+    return `<div class="mistake-card">
+      <span class="mistake-type ${typeClass}">${_esc(m.misType || 'Unknown')}</span>
+      <div style="font-size:13px;font-weight:700;color:var(--ink);margin-bottom:4px">${_esc((m.what || m.title || '').substring(0,80))}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        ${m.subject ? `<span class="badge badge-neutral">${_esc(m.subject)}</span>` : ''}
+        ${m.topic ? `<span style="font-size:10px;color:var(--ink3)">${_esc(m.topic)}</span>` : ''}
+        ${m.fix ? `<div style="font-size:11px;color:var(--success);font-weight:600;margin-top:4px;width:100%">→ ${_esc(m.fix.substring(0,80))}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty-state">No recent mistakes</div>';
+}
+
+// Auto-run on load
+window.requireAuth(u => { window.runAnalysis(); }, () => { window.runAnalysis(); });
+</script>
+</body>
+</html>

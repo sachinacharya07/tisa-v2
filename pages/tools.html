@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timer Tools — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.session-row{display:flex;align-items:flex-start;gap:10px;padding:12px;border-bottom:1px solid var(--border2);transition:background .15s}
+.session-row:hover{background:var(--bg2)}
+.session-row:last-child{border-bottom:none}
+.session-time-badge{font-family:'Space Mono',monospace;font-size:12px;font-weight:800;color:var(--primary);background:var(--pglow);padding:3px 8px;border-radius:8px;flex-shrink:0}
+.session-note-preview{font-size:12px;color:var(--ink2);margin-top:3px;line-height:1.5;font-style:italic}
+.syllabus-subject{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px}
+.syllabus-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;cursor:pointer}
+.topic-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border2)}
+.topic-row:last-child{border-bottom:none}
+.topic-check{width:18px;height:18px;border-radius:5px;border:2px solid var(--border);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s;margin-top:1px}
+.topic-check.done{background:var(--primary);border-color:var(--primary);color:#fff}
+.topic-label{font-size:13px;font-weight:600;color:var(--ink);line-height:1.4}
+.topic-label.done{text-decoration:line-through;color:var(--ink3)}
+.mock-q-card{background:var(--surface);border:1.5px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.mock-option-row{display:flex;align-items:center;gap:8px;padding:6px 0}
+.correct-badge{font-size:9px;font-weight:900;background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success);border-radius:20px;padding:2px 7px;text-transform:uppercase;letter-spacing:1px}
+.mock-result-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;margin-bottom:6px}
+.mr-correct{background:color-mix(in srgb,var(--success) 10%,transparent)}
+.mr-wrong{background:color-mix(in srgb,var(--danger) 10%,transparent)}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div><h1>🛠️ Study Tools</h1><p>Session notes · Timer history · Syllabus tracker · Mock test builder</p></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('sessions',this)">📝 Session Notes</button>
+    <button class="tab" onclick="setTab('history',this)">🕐 Timer History</button>
+    <button class="tab" onclick="setTab('syllabus',this)">📋 Syllabus Tracker</button>
+    <button class="tab" onclick="setTab('mock',this)">📝 Mock Test Builder</button>
+  </div>
+
+  <!-- SESSION NOTES -->
+  <div id="tab-sessions">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">📝</span> Add Session Note</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Subject</label>
+          <select class="input select" id="note-subject">
+            <option>General</option><option>Physics</option><option>Chemistry</option>
+            <option>Biology</option><option>Mathematics</option><option>History</option>
+            <option>English</option><option>Economics</option><option>Computer Science</option>
+          </select>
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Duration (mins)</label>
+          <input class="input" type="number" id="note-duration" placeholder="e.g. 45" min="1" max="600">
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Date</label>
+          <input class="input" type="date" id="note-date">
+        </div>
+      </div>
+      <div class="input-group" style="margin-bottom:10px">
+        <label class="input-label">Topics covered</label>
+        <input class="input" id="note-topics" placeholder="e.g. Thermodynamics Ch.3, Newton's laws..." maxlength="200">
+      </div>
+      <div class="input-group">
+        <label class="input-label">Notes / What I learned</label>
+        <textarea class="input" id="note-body" rows="3" maxlength="1000" placeholder="Key points, insights, things to remember..."></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="addSessionNote()" style="width:100%;margin-top:4px">Save Session Note</button>
+    </div>
+    <div id="session-notes-list"></div>
+  </div>
+
+  <!-- TIMER HISTORY -->
+  <div id="tab-history" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">📊</span> Study History</div>
+      <div class="stat-grid" id="history-stats" style="margin-bottom:16px"></div>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- SYLLABUS TRACKER -->
+  <div id="tab-syllabus" style="display:none">
+    <div class="card" style="margin-bottom:14px">
+      <div class="card-title"><span class="card-title-icon">➕</span> Add Subject / Topics</div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input class="input" id="syl-subject" placeholder="Subject name" maxlength="40" style="flex:1">
+        <button class="btn btn-primary" onclick="addSylSubject()">Add Subject</button>
+      </div>
+      <div style="display:flex;gap:8px">
+        <select class="input select" id="syl-topic-subject" style="width:160px"></select>
+        <input class="input" id="syl-topic" placeholder="Topic / chapter to add..." maxlength="100" style="flex:1"
+          onkeydown="if(event.key==='Enter')addSylTopic()">
+        <button class="btn btn-outline" onclick="addSylTopic()">+ Topic</button>
+      </div>
+    </div>
+    <div id="syllabus-list"></div>
+  </div>
+
+  <!-- MOCK TEST BUILDER -->
+  <div id="tab-mock" style="display:none">
+    <div id="mock-builder-panel">
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title"><span class="card-title-icon">⚙️</span> Test Settings</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <div class="input-group" style="margin:0">
+            <label class="input-label">Test title</label>
+            <input class="input" id="mock-title" placeholder="e.g. Physics Unit Test" maxlength="60">
+          </div>
+          <div class="input-group" style="margin:0">
+            <label class="input-label">Time limit (minutes)</label>
+            <input class="input" type="number" id="mock-time" value="60" min="5" max="300">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer">
+            <input type="checkbox" id="mock-shuffle" checked style="accent-color:var(--primary)"> Shuffle questions
+          </label>
+          <label style="display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;cursor:pointer">
+            <input type="checkbox" id="mock-show-score" checked style="accent-color:var(--primary)"> Show score after each question
+          </label>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px">
+        <div class="card-title"><span class="card-title-icon">❓</span> Questions <span style="margin-left:auto;font-size:11px;color:var(--ink3)" id="q-count-lbl">0 questions</span></div>
+        <div id="mock-questions-list" style="margin-bottom:12px"></div>
+        <button class="btn btn-outline" onclick="addMockQuestion()" style="width:100%">+ Add Question</button>
+      </div>
+
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-primary btn-lg" onclick="startMockTest()" style="flex:1">🚀 Start Test</button>
+        <button class="btn btn-ghost" onclick="saveMockTest()">💾 Save</button>
+        <button class="btn btn-ghost" onclick="loadSavedTest()">📂 Load</button>
+      </div>
+    </div>
+
+    <!-- Test taking panel -->
+    <div id="mock-test-panel" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+        <div style="font-size:14px;font-weight:800;color:var(--ink)" id="mock-test-title">Test</div>
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="font-family:'Space Mono',monospace;font-size:18px;font-weight:900;color:var(--danger)" id="mock-timer-display">60:00</div>
+          <button class="btn btn-ghost btn-sm" onclick="exitMockTest()">Exit</button>
+        </div>
+      </div>
+      <div class="progress-bar" style="margin-bottom:16px"><div class="progress-fill" id="mock-progress" style="width:0%"></div></div>
+      <div id="mock-question-display"></div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn btn-primary" id="mock-next-btn" onclick="nextMockQuestion()" style="flex:1;display:none">Next →</button>
+        <button class="btn btn-ghost btn-sm" onclick="submitMockTest()">Submit Test</button>
+      </div>
+    </div>
+
+    <!-- Results panel -->
+    <div id="mock-results-panel" style="display:none">
+      <div class="card" style="text-align:center;padding:28px;margin-bottom:16px">
+        <div style="font-size:48px;margin-bottom:10px">📝</div>
+        <h2>Test Complete</h2>
+        <div style="font-family:'Space Mono',monospace;font-size:48px;font-weight:900;color:var(--primary);margin:10px 0" id="mock-final-score">0%</div>
+        <div class="stat-grid" style="margin:16px 0" id="mock-result-stats"></div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="retryMockTest()">🔄 Retry</button>
+          <button class="btn btn-outline" onclick="exitMockTest()">← Back to Builder</button>
+        </div>
+      </div>
+      <h3 style="margin-bottom:12px">Question Review</h3>
+      <div id="mock-review-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+const SESSION_KEY = 'tisa_v2_sessions';
+const SYLLABUS_KEY = 'tisa_v2_syllabus';
+const MOCK_KEY = 'tisa_v2_mock';
+
+window.setTab = function(name, btn) {
+  ['sessions','history','syllabus','mock'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'sessions') renderSessions();
+  if (name === 'history') renderHistory();
+  if (name === 'syllabus') renderSyllabus();
+  if (name === 'mock') renderMockBuilder();
+};
+
+// Set today's date on load
+document.getElementById('note-date').value = today();
+
+// ══ SESSION NOTES ══
+function loadSessions() {
+  try { return JSON.parse(localStorage.getItem(SESSION_KEY) || '[]'); } catch(e) { return []; }
+}
+function saveSessions(s) { try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch(e) {} }
+
+window.addSessionNote = function() {
+  const subject = document.getElementById('note-subject').value;
+  const duration = parseInt(document.getElementById('note-duration').value) || 0;
+  const date = document.getElementById('note-date').value || today();
+  const topics = document.getElementById('note-topics').value.trim();
+  const body = document.getElementById('note-body').value.trim();
+  if (!topics && !body) { toast('Add topics or notes before saving'); return; }
+  const sessions = loadSessions();
+  sessions.unshift({ id: Date.now(), subject, duration, date, topics, body, createdAt: Date.now() });
+  saveSessions(sessions);
+  document.getElementById('note-topics').value = '';
+  document.getElementById('note-body').value = '';
+  document.getElementById('note-duration').value = '';
+  toast('✅ Session note saved!');
+  renderSessions();
+};
+
+function renderSessions() {
+  const sessions = loadSessions();
+  const list = document.getElementById('session-notes-list');
+  if (!sessions.length) {
+    list.innerHTML = '<div class="empty-state"><span class="empty-state-icon">📝</span><h3>No session notes yet</h3><p>Add notes after each study session to track your progress</p></div>';
+    return;
+  }
+  list.innerHTML = `<div class="card"><div class="card-title"><span class="card-title-icon">📋</span> ${sessions.length} Sessions</div>` +
+    sessions.map(s => `<div class="session-row">
+      <div>
+        <span class="session-time-badge">${s.duration ? s.duration + 'min' : '—'}</span>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px">
+          <span class="badge badge-primary">${_esc(s.subject)}</span>
+          <span style="font-size:10px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace">${s.date}</span>
+        </div>
+        ${s.topics ? `<div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:2px">${_esc(s.topics)}</div>` : ''}
+        ${s.body ? `<div class="session-note-preview">${_esc(s.body.substring(0,120))}${s.body.length>120?'…':''}</div>` : ''}
+      </div>
+      <button onclick="deleteSession(${s.id})" style="background:none;border:none;color:var(--ink3);cursor:pointer;font-size:14px;padding:0;flex-shrink:0">🗑</button>
+    </div>`).join('') + '</div>';
+}
+
+window.deleteSession = function(id) {
+  if (!confirm('Delete this session note?')) return;
+  const s = loadSessions().filter(x => x.id !== id);
+  saveSessions(s); renderSessions();
+};
+
+// ══ TIMER HISTORY ══
+function renderHistory() {
+  const sd = (() => { try { return JSON.parse(localStorage.getItem('tisa_data') || '{}').studyData || {}; } catch(e) { return {}; } })();
+  const entries = Object.entries(sd).filter(([, v]) => v > 0).sort((a,b) => b[0].localeCompare(a[0]));
+  const total = entries.reduce((a,[,v]) => a+v, 0);
+  const days = entries.length;
+  const avg = days ? Math.floor(total/days) : 0;
+
+  document.getElementById('history-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-num">${fmtSecs(total)}</div><div class="stat-lbl">All Time</div></div>
+    <div class="stat-box"><div class="stat-num">${days}</div><div class="stat-lbl">Days Studied</div></div>
+    <div class="stat-box"><div class="stat-num">${fmtSecs(avg)}</div><div class="stat-lbl">Avg / Day</div></div>`;
+
+  if (!entries.length) {
+    document.getElementById('history-list').innerHTML = '<div class="empty-state"><span class="empty-state-icon">🕐</span><h3>No history yet</h3><p>Use the study timer in the main app</p></div>';
+    return;
+  }
+  document.getElementById('history-list').innerHTML = entries.slice(0, 30).map(([date, secs]) => {
+    const pct = Math.min(100, Math.round((secs / (8 * 3600)) * 100));
+    const d = new Date(date);
+    const label = d.toLocaleDateString('en-IN', { weekday:'short', day:'numeric', month:'short' });
+    return `<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border2)">
+      <div style="font-size:11px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace;width:90px;flex-shrink:0">${label}</div>
+      <div style="flex:1;height:8px;background:var(--bg2);border-radius:20px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:var(--primary);border-radius:20px"></div>
+      </div>
+      <div style="font-size:11px;font-weight:800;color:var(--primary);font-family:'Space Mono',monospace;width:40px;text-align:right;flex-shrink:0">${fmtSecs(secs)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ══ SYLLABUS TRACKER ══
+function loadSyl() { try { return JSON.parse(localStorage.getItem(SYLLABUS_KEY) || '{}'); } catch(e) { return {}; } }
+function saveSyl(s) { try { localStorage.setItem(SYLLABUS_KEY, JSON.stringify(s)); } catch(e) {} }
+
+window.addSylSubject = function() {
+  const name = document.getElementById('syl-subject').value.trim();
+  if (!name) return;
+  const syl = loadSyl();
+  if (!syl[name]) syl[name] = [];
+  saveSyl(syl);
+  document.getElementById('syl-subject').value = '';
+  renderSyllabus();
+};
+
+window.addSylTopic = function() {
+  const subj = document.getElementById('syl-topic-subject').value;
+  const topic = document.getElementById('syl-topic').value.trim();
+  if (!subj || !topic) return;
+  const syl = loadSyl();
+  if (!syl[subj]) syl[subj] = [];
+  syl[subj].push({ id: Date.now(), text: topic, done: false });
+  saveSyl(syl);
+  document.getElementById('syl-topic').value = '';
+  renderSyllabus();
+};
+
+window.toggleTopic = function(subj, id) {
+  const syl = loadSyl();
+  const t = syl[subj]?.find(t => t.id === id);
+  if (t) t.done = !t.done;
+  saveSyl(syl); renderSyllabus();
+};
+
+window.deleteSylSubject = function(subj) {
+  if (!confirm(`Delete "${subj}" and all its topics?`)) return;
+  const syl = loadSyl(); delete syl[subj];
+  saveSyl(syl); renderSyllabus();
+};
+
+function renderSyllabus() {
+  const syl = loadSyl();
+  const subjSel = document.getElementById('syl-topic-subject');
+  const subjects = Object.keys(syl);
+  const cur = subjSel.value;
+  subjSel.innerHTML = subjects.map(s => `<option value="${_esc(s)}" ${s===cur?'selected':''}>${_esc(s)}</option>`).join('') || '<option>Add a subject first</option>';
+
+  const list = document.getElementById('syllabus-list');
+  if (!subjects.length) {
+    list.innerHTML = '<div class="empty-state"><span class="empty-state-icon">📋</span><h3>No subjects yet</h3><p>Add subjects and their topics to track your syllabus</p></div>';
+    return;
+  }
+  list.innerHTML = subjects.map(subj => {
+    const topics = syl[subj] || [];
+    const done = topics.filter(t => t.done).length;
+    const pct = topics.length ? Math.round((done/topics.length)*100) : 0;
+    return `<div class="syllabus-subject">
+      <div class="syllabus-header" onclick="toggleSylSubject('${_esc(subj)}')">
+        <div>
+          <div style="font-size:15px;font-weight:900;color:var(--ink)">${_esc(subj)}</div>
+          <div style="font-size:11px;color:var(--ink3);font-weight:600">${done}/${topics.length} topics · ${pct}%</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div style="width:60px;height:6px;background:var(--bg2);border-radius:20px;overflow:hidden">
+            <div style="height:100%;width:${pct}%;background:var(--primary);border-radius:20px"></div>
+          </div>
+          <button onclick="event.stopPropagation();deleteSylSubject('${_esc(subj)}')" style="background:none;border:none;color:var(--ink3);cursor:pointer;font-size:13px">🗑</button>
+        </div>
+      </div>
+      <div id="syl-body-${subj.replace(/[^a-zA-Z0-9]/g,'_')}">
+        ${topics.map(t => `<div class="topic-row">
+          <div class="topic-check ${t.done?'done':''}" onclick="toggleTopic('${_esc(subj)}',${t.id})">
+            ${t.done ? '✓' : ''}
+          </div>
+          <div class="topic-label ${t.done?'done':''}">${_esc(t.text)}</div>
+        </div>`).join('') || '<div style="font-size:12px;color:var(--ink3);padding:8px 0">No topics yet — add one above</div>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.toggleSylSubject = function(subj) {};
+
+// ══ MOCK TEST BUILDER ══
+let _mockQuestions = [];
+let _mockTest = { questions:[], idx:0, answers:[], timerLeft:0, timerInterval:null };
+
+window.addMockQuestion = function() {
+  const id = _mockQuestions.length;
+  _mockQuestions.push({ id, text:'', options:['','','',''], correct:0, marks:1 });
+  renderMockBuilder();
+};
+
+function renderMockBuilder() {
+  document.getElementById('q-count-lbl').textContent = _mockQuestions.length + ' questions';
+  document.getElementById('mock-questions-list').innerHTML = _mockQuestions.map((q, i) => `
+    <div class="mock-q-card">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="font-size:10px;font-weight:800;color:var(--ink3)">Q${i+1}</span>
+        <input class="input" placeholder="Question text" maxlength="300" value="${_esc(q.text)}"
+          oninput="_mockQuestions[${i}].text=this.value" style="flex:1;padding:7px 10px;font-size:13px">
+        <input class="input" type="number" min="1" max="10" value="${q.marks}"
+          oninput="_mockQuestions[${i}].marks=parseInt(this.value)||1"
+          style="width:55px;padding:7px 8px;font-size:12px" title="Marks">
+        <button onclick="deleteMockQ(${i})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:15px;padding:0">✕</button>
+      </div>
+      ${q.options.map((opt, j) => `<div class="mock-option-row">
+        <input type="radio" name="correct-${i}" ${q.correct===j?'checked':''} onclick="_mockQuestions[${i}].correct=${j}" style="accent-color:var(--primary)">
+        <input class="input" placeholder="Option ${String.fromCharCode(65+j)}" value="${_esc(opt)}" maxlength="200"
+          oninput="_mockQuestions[${i}].options[${j}]=this.value" style="flex:1;padding:6px 10px;font-size:12px">
+        ${q.correct===j ? '<span class="correct-badge">Correct</span>' : ''}
+      </div>`).join('')}
+    </div>`).join('');
+}
+
+window.deleteMockQ = function(i) { _mockQuestions.splice(i, 1); renderMockBuilder(); };
+
+window.startMockTest = function() {
+  if (!_mockQuestions.length) { toast('Add at least 1 question first'); return; }
+  const title = document.getElementById('mock-title').value.trim() || 'Mock Test';
+  const timeLimit = parseInt(document.getElementById('mock-time').value) || 60;
+  const shuffle = document.getElementById('mock-shuffle').checked;
+  let qs = _mockQuestions.filter(q => q.text.trim());
+  if (shuffle) qs = qs.sort(() => Math.random() - 0.5);
+  _mockTest = { questions: qs, idx: 0, answers: new Array(qs.length).fill(null), timerLeft: timeLimit * 60, timerInterval: null };
+  document.getElementById('mock-builder-panel').style.display = 'none';
+  document.getElementById('mock-test-panel').style.display = 'block';
+  document.getElementById('mock-results-panel').style.display = 'none';
+  document.getElementById('mock-test-title').textContent = title;
+  // Start timer
+  _mockTest.timerInterval = setInterval(() => {
+    _mockTest.timerLeft--;
+    const m = Math.floor(_mockTest.timerLeft / 60), s = _mockTest.timerLeft % 60;
+    document.getElementById('mock-timer-display').textContent = `${pad(m)}:${pad(s)}`;
+    if (_mockTest.timerLeft <= 0) { clearInterval(_mockTest.timerInterval); submitMockTest(); }
+  }, 1000);
+  renderMockQ();
+};
+
+function renderMockQ() {
+  const { questions, idx, answers } = _mockTest;
+  const q = questions[idx];
+  document.getElementById('mock-progress').style.width = `${(idx/questions.length)*100}%`;
+  document.getElementById('mock-next-btn').style.display = 'none';
+  document.getElementById('mock-question-display').innerHTML = `
+    <div class="mock-q-card" style="padding:20px">
+      <div style="font-size:10px;font-weight:800;color:var(--ink3);margin-bottom:8px">QUESTION ${idx+1} OF ${questions.length} · ${q.marks} MARK${q.marks>1?'S':''}</div>
+      <div style="font-size:15px;font-weight:700;color:var(--ink);margin-bottom:16px;line-height:1.5">${_esc(q.text)}</div>
+      ${q.options.map((opt, j) => opt ? `<div onclick="selectMockAns(${j})" style="padding:10px 14px;border:1.5px solid ${answers[idx]===j?'var(--primary)':'var(--border)'};border-radius:12px;margin-bottom:8px;cursor:pointer;transition:all .15s;background:${answers[idx]===j?'var(--pglow)':'var(--bg)'};font-size:13px;font-weight:${answers[idx]===j?'700':'500'};color:var(--ink)">
+        <span style="font-weight:800;color:var(--primary);margin-right:8px">${String.fromCharCode(65+j)}.</span>${_esc(opt)}
+      </div>` : '').join('')}
+    </div>`;
+}
+
+window.selectMockAns = function(j) {
+  _mockTest.answers[_mockTest.idx] = j;
+  document.getElementById('mock-next-btn').style.display = 'block';
+  renderMockQ();
+};
+
+window.nextMockQuestion = function() {
+  _mockTest.idx++;
+  if (_mockTest.idx >= _mockTest.questions.length) submitMockTest();
+  else renderMockQ();
+};
+
+window.submitMockTest = function() {
+  clearInterval(_mockTest.timerInterval);
+  const { questions, answers } = _mockTest;
+  let correct = 0, wrong = 0, skip = 0, totalMarks = 0, earned = 0;
+  questions.forEach((q, i) => {
+    totalMarks += q.marks;
+    if (answers[i] === null) skip++;
+    else if (answers[i] === q.correct) { correct++; earned += q.marks; }
+    else wrong++;
+  });
+  const pct = totalMarks > 0 ? Math.round((earned / totalMarks) * 100) : 0;
+
+  document.getElementById('mock-test-panel').style.display = 'none';
+  document.getElementById('mock-results-panel').style.display = 'block';
+  document.getElementById('mock-final-score').textContent = pct + '%';
+  document.getElementById('mock-result-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-num" style="color:var(--success)">${correct}</div><div class="stat-lbl">Correct</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--danger)">${wrong}</div><div class="stat-lbl">Wrong</div></div>
+    <div class="stat-box"><div class="stat-num">${skip}</div><div class="stat-lbl">Skipped</div></div>
+    <div class="stat-box"><div class="stat-num">${earned}/${totalMarks}</div><div class="stat-lbl">Score</div></div>`;
+
+  document.getElementById('mock-review-list').innerHTML = questions.map((q, i) => {
+    const userAns = answers[i];
+    const isCorrect = userAns === q.correct;
+    const isSkip = userAns === null;
+    return `<div class="mock-result-row ${isSkip?'':isCorrect?'mr-correct':'mr-wrong'}">
+      <div style="font-size:18px">${isSkip?'⏭':isCorrect?'✅':'❌'}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:3px">${_esc(q.text.substring(0,80))}</div>
+        <div style="font-size:11px;color:var(--success);font-weight:700">✓ ${_esc(q.options[q.correct] || '')}</div>
+        ${!isCorrect && !isSkip && q.options[userAns] ? `<div style="font-size:11px;color:var(--danger);font-weight:600">✗ ${_esc(q.options[userAns])}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+};
+
+window.retryMockTest = function() {
+  _mockTest.idx = 0;
+  _mockTest.answers = new Array(_mockTest.questions.length).fill(null);
+  _mockTest.timerLeft = parseInt(document.getElementById('mock-time')?.value || 60) * 60;
+  document.getElementById('mock-results-panel').style.display = 'none';
+  document.getElementById('mock-test-panel').style.display = 'block';
+  renderMockQ();
+};
+
+window.exitMockTest = function() {
+  clearInterval(_mockTest.timerInterval);
+  document.getElementById('mock-test-panel').style.display = 'none';
+  document.getElementById('mock-results-panel').style.display = 'none';
+  document.getElementById('mock-builder-panel').style.display = 'block';
+};
+
+window.saveMockTest = function() {
+  const title = document.getElementById('mock-title').value.trim() || 'Untitled Test';
+  const saved = JSON.parse(localStorage.getItem(MOCK_KEY) || '[]');
+  saved.push({ title, questions: _mockQuestions, savedAt: Date.now() });
+  localStorage.setItem(MOCK_KEY, JSON.stringify(saved));
+  toast('✅ Test saved!');
+};
+
+window.loadSavedTest = function() {
+  const saved = JSON.parse(localStorage.getItem(MOCK_KEY) || '[]');
+  if (!saved.length) { toast('No saved tests'); return; }
+  const latest = saved[saved.length - 1];
+  _mockQuestions = latest.questions;
+  document.getElementById('mock-title').value = latest.title;
+  renderMockBuilder();
+  toast('Loaded: ' + latest.title);
+};
+
+// Init
+renderSessions();
+</script>
+</body>
+</html>

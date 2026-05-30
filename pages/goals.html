@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goals & Motivation — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.goal-ring-wrap{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;margin-bottom:20px}
+.badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
+.badge-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;text-align:center;transition:all .2s}
+.badge-card.earned{border-color:var(--primary);background:var(--pglow)}
+.badge-card.locked{opacity:.45;filter:grayscale(1)}
+.badge-icon{font-size:36px;display:block;margin-bottom:8px}
+.badge-name{font-size:12px;font-weight:800;color:var(--ink);margin-bottom:3px}
+.badge-desc{font-size:10px;color:var(--ink3);line-height:1.4}
+.badge-date{font-size:9px;font-weight:700;color:var(--primary);margin-top:5px;font-family:'Space Mono',monospace}
+.leaderboard-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;margin-bottom:8px;transition:all .18s}
+.leaderboard-row:hover{background:var(--bg2)}
+.leaderboard-row.me{background:var(--pglow);border:1.5px solid var(--border)}
+.rank-num{font-family:'Space Mono',monospace;font-size:14px;font-weight:900;width:28px;text-align:center;flex-shrink:0}
+.rank-1{color:#f5c842}.rank-2{color:#a0a0a0}.rank-3{color:#cd7f32}
+.avatar-circle{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;border:2px solid var(--border)}
+.lb-name{font-size:13px;font-weight:800;color:var(--ink);flex:1}
+.lb-xp{font-family:'Space Mono',monospace;font-size:12px;font-weight:700;color:var(--primary)}
+.coin-balance{display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,#f5c842,#e0a820);border-radius:16px;padding:14px 18px;color:#5a3a00;font-weight:800}
+.coin-num{font-family:'Space Mono',monospace;font-size:28px;font-weight:900}
+.shop-item{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;text-align:center;transition:all .2s;cursor:pointer}
+.shop-item:hover{border-color:var(--primary);transform:translateY(-2px)}
+.shop-item.owned{border-color:var(--success);background:color-mix(in srgb,var(--success) 8%,transparent)}
+.shop-item-icon{font-size:32px;margin-bottom:8px;display:block}
+.shop-item-name{font-size:13px;font-weight:800;color:var(--ink);margin-bottom:4px}
+.shop-item-cost{font-size:12px;font-weight:700;color:#f5c842}
+.accountability-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.streak-flame{font-size:28px;animation:pulse 2s infinite}
+.weekly-day{display:flex;flex-direction:column;align-items:center;gap:4px}
+.weekly-day-circle{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid var(--border2)}
+.weekly-day-circle.done{background:var(--primary);color:#fff;border-color:var(--primary)}
+.weekly-day-circle.today{border-color:var(--primary);color:var(--primary)}
+.weekly-day-circle.missed{background:color-mix(in srgb,var(--danger) 15%,transparent);border-color:var(--danger);color:var(--danger)}
+.xp-bar{height:10px;background:var(--bg2);border-radius:20px;overflow:hidden;margin:8px 0}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--pd));border-radius:20px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div><h1>🎯 Goals & Motivation</h1><p>Weekly goals · Badges · XP · Study coins · Accountability</p></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab active" onclick="setTab('goals',this)">🎯 Goals</button>
+    <button class="tab" onclick="setTab('badges',this)">🏆 Badges</button>
+    <button class="tab" onclick="setTab('leaderboard',this)">👑 Leaderboard</button>
+    <button class="tab" onclick="setTab('coins',this)">🪙 Coins Shop</button>
+    <button class="tab" onclick="setTab('accountability',this)">🤝 Accountability</button>
+  </div>
+
+  <!-- ── GOALS TAB ── -->
+  <div id="tab-goals">
+    <!-- Weekly goal ring -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">📅</span> Weekly Study Goal</div>
+      <div class="goal-ring-wrap">
+        <div style="position:relative;width:140px;height:140px;flex-shrink:0">
+          <svg viewBox="0 0 140 140" width="140" height="140">
+            <circle cx="70" cy="70" r="58" fill="none" stroke="var(--bg2)" stroke-width="14"/>
+            <circle cx="70" cy="70" r="58" fill="none" stroke="var(--primary)" stroke-width="14"
+              stroke-dasharray="364" id="week-ring" stroke-dashoffset="364"
+              stroke-linecap="round" transform="rotate(-90 70 70)" style="transition:stroke-dashoffset 1s"/>
+          </svg>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center">
+            <div style="font-family:'Space Mono',monospace;font-size:22px;font-weight:900;color:var(--primary)" id="week-pct">0%</div>
+            <div style="font-size:9px;font-weight:700;color:var(--ink3)">this week</div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:160px">
+          <div style="font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:4px">
+            <span style="font-family:'Space Mono',monospace;font-size:18px;font-weight:900;color:var(--ink)" id="week-done">0h</span>
+            of <span id="week-goal-lbl">35h</span> weekly goal
+          </div>
+          <div class="progress-bar" style="margin-bottom:14px"><div class="progress-fill" id="week-prog" style="width:0%"></div></div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+            <label class="input-label" style="margin:0;white-space:nowrap">Weekly goal (hours)</label>
+            <input class="input" type="number" id="week-goal-inp" min="1" max="100" value="35"
+              style="width:70px;padding:6px 10px;font-size:13px;font-family:'Space Mono',monospace"
+              onchange="saveWeeklyGoal()">
+          </div>
+          <div id="week-forecast" style="font-size:12px;color:var(--ink2);line-height:1.6"></div>
+        </div>
+      </div>
+      <!-- Weekly day tracker -->
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;padding-top:14px;border-top:1px solid var(--border2)">
+        <div id="week-days" style="display:flex;gap:6px;justify-content:space-around;width:100%;flex-wrap:wrap"></div>
+      </div>
+    </div>
+
+    <!-- Daily goal -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">☀️</span> Daily Goal</div>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div style="flex:1;min-width:180px">
+          <div style="font-size:13px;font-weight:700;color:var(--ink2);margin-bottom:6px">
+            Today: <span style="font-family:'Space Mono',monospace;font-size:16px;font-weight:900;color:var(--ink)" id="daily-done">0h</span>
+            / <span id="daily-goal-lbl">7h</span>
+          </div>
+          <div class="progress-bar"><div class="progress-fill" id="daily-prog" style="width:0%"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn btn-ghost btn-icon" id="daily-minus" onclick="adjustDailyGoal(-0.5)">−</button>
+          <div style="font-family:'Space Mono',monospace;font-size:18px;font-weight:900;color:var(--primary);min-width:40px;text-align:center" id="daily-goal-disp">7h</div>
+          <button class="btn btn-ghost btn-icon" id="daily-plus" onclick="adjustDailyGoal(0.5)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- XP Level -->
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">⚡</span> XP & Level</div>
+      <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+        <div style="width:60px;height:60px;border-radius:16px;background:linear-gradient(135deg,var(--primary),var(--pd));display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900;color:#fff;font-family:'Space Mono',monospace;flex-shrink:0" id="xp-level">1</div>
+        <div style="flex:1;min-width:160px">
+          <div style="font-size:14px;font-weight:800;color:var(--ink);margin-bottom:2px" id="xp-title">Seedling</div>
+          <div style="font-size:11px;color:var(--ink3);margin-bottom:6px"><span id="xp-current">0</span> / <span id="xp-next">500</span> XP</div>
+          <div class="xp-bar"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+        </div>
+        <div class="stat-box"><div class="stat-num" id="xp-total">0</div><div class="stat-lbl">Total XP</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BADGES TAB ── -->
+  <div id="tab-badges" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">🏆</span> Achievement Badges</div>
+      <div style="font-size:12px;color:var(--ink2);margin-bottom:14px">Earn badges by hitting milestones — they're saved forever on your profile.</div>
+      <div class="badge-grid" id="badges-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── LEADERBOARD TAB ── -->
+  <div id="tab-leaderboard" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">👑</span> This Week's Leaderboard
+        <span style="margin-left:auto;font-size:10px;font-weight:600;color:var(--ink3)">Resets Monday</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:14px">
+        <button class="chip active" id="lb-week-btn" onclick="setLBPeriod('week',this)">This Week</button>
+        <button class="chip" id="lb-month-btn" onclick="setLBPeriod('month',this)">This Month</button>
+        <button class="chip" id="lb-all-btn" onclick="setLBPeriod('all',this)">All Time</button>
+      </div>
+      <div id="leaderboard-list"></div>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border2);font-size:11px;color:var(--ink3);font-weight:600">
+        🔒 Leaderboard uses your TISA username. Hours shown are self-reported via study timer.
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COINS SHOP TAB ── -->
+  <div id="tab-coins" style="display:none">
+    <div class="coin-balance" style="margin-bottom:16px">
+      <span style="font-size:28px">🪙</span>
+      <div>
+        <div class="coin-num" id="coin-balance">0</div>
+        <div style="font-size:11px;opacity:.8">Study Coins</div>
+      </div>
+      <div style="margin-left:auto;font-size:12px;opacity:.8">Earn 1 coin per 10 min studied</div>
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">🛍️</span> Theme Shop</div>
+      <div class="badge-grid" id="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── ACCOUNTABILITY TAB ── -->
+  <div id="tab-accountability" style="display:none">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">🤝</span> Accountability Partner</div>
+      <div id="partner-section">
+        <div style="font-size:13px;color:var(--ink2);margin-bottom:14px;line-height:1.7">
+          Link a friend by their TISA username. You'll see each other's daily study progress on your home screen.
+        </div>
+        <div style="display:flex;gap:8px">
+          <input class="input" id="partner-username" placeholder="@their-username" maxlength="30" style="flex:1">
+          <button class="btn btn-primary" onclick="sendPartnerRequest()">Send Request</button>
+        </div>
+        <div id="partner-display" style="margin-top:14px"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">🔥</span> Your Streak Stats</div>
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <div style="text-align:center">
+          <div class="streak-flame">🔥</div>
+          <div style="font-family:'Space Mono',monospace;font-size:32px;font-weight:900;color:var(--primary)" id="streak-num">0</div>
+          <div style="font-size:10px;font-weight:700;color:var(--ink3)">day streak</div>
+        </div>
+        <div style="flex:1;min-width:200px">
+          <div class="stat-grid">
+            <div class="stat-box"><div class="stat-num" id="streak-best">0</div><div class="stat-lbl">Best Ever</div></div>
+            <div class="stat-box"><div class="stat-num" id="streak-this-month">0</div><div class="stat-lbl">This Month</div></div>
+          </div>
+          <div style="margin-top:12px;font-size:12px;color:var(--ink2)" id="streak-msg"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+// ── DATA ──
+const GOALS_KEY = 'tisa_v2_goals';
+const BADGES_KEY = 'tisa_v2_badges';
+
+function loadGoals() {
+  try { return JSON.parse(localStorage.getItem(GOALS_KEY) || '{}'); } catch(e) { return {}; }
+}
+function saveGoals(g) {
+  try { localStorage.setItem(GOALS_KEY, JSON.stringify(g)); } catch(e) {}
+}
+function getStudyData() {
+  try { return JSON.parse(localStorage.getItem('tisa_data') || '{}').studyData || {}; } catch(e) { return {}; }
+}
+
+// ── TABS ──
+window.setTab = function(name, btn) {
+  ['goals','badges','leaderboard','coins','accountability'].forEach(t => {
+    document.getElementById('tab-' + t).style.display = t === name ? 'block' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (name === 'badges') renderBadges();
+  if (name === 'leaderboard') renderLeaderboard();
+  if (name === 'coins') renderCoins();
+  if (name === 'accountability') renderAccountability();
+};
+
+// ── GOALS ──
+function getWeekSecs() {
+  const sd = getStudyData();
+  const today = new Date();
+  const dow = today.getDay();
+  const monday = new Date(today); monday.setDate(today.getDate() - (dow === 0 ? 6 : dow - 1));
+  let total = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    const k = d.toISOString().slice(0, 10);
+    total += sd[k] || 0;
+  }
+  return total;
+}
+
+function getDaysSecs(n) {
+  const sd = getStudyData();
+  return Array.from({length: n}, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    return sd[d.toISOString().slice(0, 10)] || 0;
+  });
+}
+
+function renderGoals() {
+  const g = loadGoals();
+  const weekGoalH = g.weekGoalH || 35;
+  const dailyGoalH = g.dailyGoalH || 7;
+  document.getElementById('week-goal-inp').value = weekGoalH;
+  document.getElementById('week-goal-lbl').textContent = weekGoalH + 'h';
+  document.getElementById('daily-goal-lbl').textContent = dailyGoalH + 'h';
+  document.getElementById('daily-goal-disp').textContent = dailyGoalH + 'h';
+
+  const weekSecs = getWeekSecs();
+  const weekGoalSecs = weekGoalH * 3600;
+  const weekPct = Math.min(100, Math.round((weekSecs / weekGoalSecs) * 100));
+  document.getElementById('week-ring').style.strokeDashoffset = 364 * (1 - weekPct / 100);
+  document.getElementById('week-pct').textContent = weekPct + '%';
+  document.getElementById('week-done').textContent = fmtSecs(weekSecs);
+  document.getElementById('week-prog').style.width = weekPct + '%';
+
+  // Daily
+  const sd = getStudyData();
+  const todaySecs = sd[today()] || 0;
+  const dailyGoalSecs = dailyGoalH * 3600;
+  const dailyPct = Math.min(100, Math.round((todaySecs / dailyGoalSecs) * 100));
+  document.getElementById('daily-done').textContent = fmtSecs(todaySecs);
+  document.getElementById('daily-prog').style.width = dailyPct + '%';
+
+  // Forecast
+  const daysLeft = 7 - (new Date().getDay() === 0 ? 6 : new Date().getDay() - 1);
+  const remaining = Math.max(0, weekGoalSecs - weekSecs);
+  const needed = daysLeft > 0 ? Math.round(remaining / daysLeft / 3600 * 10) / 10 : 0;
+  document.getElementById('week-forecast').textContent = weekPct >= 100
+    ? '🎉 Weekly goal achieved! Amazing work!'
+    : `Need ${needed}h/day for ${daysLeft} more days to hit weekly goal`;
+
+  // Week day circles
+  const dayNames = ['M','T','W','T','F','S','S'];
+  const today2 = new Date();
+  const dow = today2.getDay();
+  const monday = new Date(today2); monday.setDate(today2.getDate() - (dow === 0 ? 6 : dow - 1));
+  document.getElementById('week-days').innerHTML = Array.from({length: 7}, (_, i) => {
+    const d = new Date(monday); d.setDate(monday.getDate() + i);
+    const k = d.toISOString().slice(0, 10);
+    const secs = sd[k] || 0;
+    const isToday = k === today();
+    const isFuture = d > today2;
+    const isDone = secs >= dailyGoalSecs * 0.5;
+    const cls = isFuture ? '' : isToday ? 'today' : isDone ? 'done' : secs > 0 ? 'today' : 'missed';
+    return `<div class="weekly-day">
+      <div class="weekly-day-circle ${cls}" title="${fmtSecs(secs)}">${dayNames[i]}</div>
+      <div style="font-size:8px;font-weight:700;color:var(--ink3)">${secs > 0 ? fmtSecs(secs) : '—'}</div>
+    </div>`;
+  }).join('');
+
+  // XP
+  const totalSecs = Object.values(sd).reduce((a, v) => a + v, 0);
+  const xp = Math.floor(totalSecs / 60); // 1 XP per minute
+  const levels = [
+    [0,'Seedling',500],[500,'Sprout',1500],[1500,'Scholar',3000],[3000,'Achiever',6000],
+    [6000,'Expert',12000],[12000,'Master',25000],[25000,'Legend',50000],[50000,'TISA Elite',Infinity]
+  ];
+  const lvl = levels.findLast(([min]) => xp >= min) || levels[0];
+  const nextLvl = levels[levels.indexOf(lvl) + 1];
+  const lvlIdx = levels.indexOf(lvl) + 1;
+  const xpInLevel = xp - lvl[0];
+  const xpNeeded = (nextLvl ? nextLvl[0] : lvl[0] + 1000) - lvl[0];
+  const xpPct = Math.min(100, Math.round((xpInLevel / xpNeeded) * 100));
+
+  document.getElementById('xp-level').textContent = lvlIdx;
+  document.getElementById('xp-title').textContent = lvl[1];
+  document.getElementById('xp-current').textContent = xpInLevel;
+  document.getElementById('xp-next').textContent = xpNeeded;
+  document.getElementById('xp-fill').style.width = xpPct + '%';
+  document.getElementById('xp-total').textContent = xp;
+}
+
+window.saveWeeklyGoal = function() {
+  const g = loadGoals();
+  g.weekGoalH = parseFloat(document.getElementById('week-goal-inp').value) || 35;
+  saveGoals(g); renderGoals();
+};
+
+window.adjustDailyGoal = function(delta) {
+  const g = loadGoals();
+  g.dailyGoalH = Math.max(0.5, Math.min(24, (g.dailyGoalH || 7) + delta));
+  // Also sync to main app
+  localStorage.setItem('tisa_daily_goal', g.dailyGoalH);
+  saveGoals(g); renderGoals();
+};
+
+// ── BADGES ──
+const ALL_BADGES = [
+  { id:'first_session', icon:'🌱', name:'First Step', desc:'Complete your first study session', check: sd => Object.values(sd).some(v => v > 0) },
+  { id:'streak_3', icon:'🔥', name:'3-Day Streak', desc:'Study 3 days in a row', check: sd => calcStreak(sd) >= 3 },
+  { id:'streak_7', icon:'🌟', name:'Week Warrior', desc:'Study 7 days in a row', check: sd => calcStreak(sd) >= 7 },
+  { id:'streak_30', icon:'💎', name:'30-Day Legend', desc:'Study 30 days in a row', check: sd => calcStreak(sd) >= 30 },
+  { id:'streak_100', icon:'🏆', name:'100-Day Champion', desc:'Study 100 days in a row', check: sd => calcStreak(sd) >= 100 },
+  { id:'hours_10', icon:'⏱️', name:'10 Hours', desc:'Study 10+ hours total', check: sd => totalHours(sd) >= 10 },
+  { id:'hours_50', icon:'📚', name:'50 Hours', desc:'Study 50+ hours total', check: sd => totalHours(sd) >= 50 },
+  { id:'hours_100', icon:'🎓', name:'Century Scholar', desc:'Study 100+ hours total', check: sd => totalHours(sd) >= 100 },
+  { id:'hours_500', icon:'🦁', name:'Study Lion', desc:'Study 500+ hours total', check: sd => totalHours(sd) >= 500 },
+  { id:'tasks_10', icon:'✅', name:'Task Master', desc:'Complete 10 tasks', check: () => getCompletedTasks() >= 10 },
+  { id:'tasks_50', icon:'🏅', name:'Task Champion', desc:'Complete 50 tasks', check: () => getCompletedTasks() >= 50 },
+  { id:'tasks_100', icon:'🌈', name:'100 Tasks!', desc:'Complete 100 tasks', check: () => getCompletedTasks() >= 100 },
+  { id:'perfect_week', icon:'⭐', name:'Perfect Week', desc:'Hit daily goal every day for 7 days', check: sd => checkPerfectWeek(sd) },
+  { id:'early_bird', icon:'🌅', name:'Early Bird', desc:'Study before 7AM', check: () => false }, // would need time tracking
+  { id:'night_owl', icon:'🦉', name:'Night Owl', desc:'Study after 11PM', check: () => false },
+  { id:'journal_10', icon:'📔', name:'Journal Keeper', desc:'Write 10 journal entries', check: () => getJournalCount() >= 10 },
+  { id:'quiz_5', icon:'🧠', name:'Quiz Taker', desc:'Complete 5 quizzes', check: () => false },
+  { id:'flashcard_master', icon:'🃏', name:'Flashcard Master', desc:'Review 100 flashcards', check: () => false },
+];
+
+function calcStreak(sd) {
+  let streak = 0;
+  const d = new Date();
+  while (true) {
+    const k = d.toISOString().slice(0, 10);
+    if ((sd[k] || 0) > 0) { streak++; d.setDate(d.getDate() - 1); }
+    else break;
+  }
+  return streak;
+}
+function totalHours(sd) { return Object.values(sd).reduce((a, v) => a + v, 0) / 3600; }
+function getCompletedTasks() {
+  try {
+    const todos = JSON.parse(localStorage.getItem('tisa_data') || '{}').todos || [];
+    return todos.filter(t => t.done).length;
+  } catch(e) { return 0; }
+}
+function checkPerfectWeek(sd) {
+  const g = loadGoals(); const dailyH = g.dailyGoalH || 7;
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    if ((sd[d.toISOString().slice(0,10)] || 0) < dailyH * 3600 * 0.8) return false;
+  }
+  return true;
+}
+function getJournalCount() {
+  try { return JSON.parse(localStorage.getItem('tisa_j2_v1') || '[]').length; } catch(e) { return 0; }
+}
+
+function renderBadges() {
+  const sd = getStudyData();
+  const earned = JSON.parse(localStorage.getItem(BADGES_KEY) || '{}');
+  // Check new badges
+  ALL_BADGES.forEach(b => {
+    if (!earned[b.id] && b.check(sd)) {
+      earned[b.id] = today();
+      localStorage.setItem(BADGES_KEY, JSON.stringify(earned));
+      toast('🏆 New badge: ' + b.name + '!');
+    }
+  });
+  document.getElementById('badges-grid').innerHTML = ALL_BADGES.map(b => {
+    const isEarned = !!earned[b.id];
+    return `<div class="badge-card ${isEarned ? 'earned' : 'locked'}">
+      <span class="badge-icon">${b.icon}</span>
+      <div class="badge-name">${_esc(b.name)}</div>
+      <div class="badge-desc">${_esc(b.desc)}</div>
+      ${isEarned ? `<div class="badge-date">Earned ${earned[b.id]}</div>` : '<div style="font-size:9px;color:var(--ink3);margin-top:5px">🔒 Locked</div>'}
+    </div>`;
+  }).join('');
+}
+
+// ── LEADERBOARD ──
+let _lbPeriod = 'week';
+window.setLBPeriod = function(p, btn) {
+  _lbPeriod = p;
+  document.querySelectorAll('[id^="lb-"]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderLeaderboard();
+};
+
+async function renderLeaderboard() {
+  const list = document.getElementById('leaderboard-list');
+  list.innerHTML = '<div class="ai-thinking" style="justify-content:center;padding:20px"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div>';
+  try {
+    await window.tisaFirebaseInit ? window.tisaFirebaseInit() : null;
+    if (!window._db || !window._fs) throw new Error('Not connected');
+    const users = window._fs.collection(window._db, 'users');
+    const snap = await window._fs.getDocs(users);
+    const sd = getStudyData();
+    let rows = [];
+    const now = Date.now();
+    const cutoff = _lbPeriod === 'week' ? 7 : _lbPeriod === 'month' ? 30 : 3650;
+    snap.forEach(doc => {
+      const d = doc.data();
+      if (!d.username) return;
+      const studyDat = d.studyData || {};
+      let total = 0;
+      Object.entries(studyDat).forEach(([k, v]) => {
+        const age = (now - new Date(k).getTime()) / 86400000;
+        if (age <= cutoff) total += v;
+      });
+      rows.push({ name: d.username, avatar: d.photoURL || '', hours: Math.round(total / 360) / 10, uid: doc.id });
+    });
+    rows.sort((a, b) => b.hours - a.hours);
+    const myUid = window._CU?.uid;
+    list.innerHTML = rows.slice(0, 20).map((r, i) => {
+      const rankCls = i === 0 ? 'rank-1' : i === 1 ? 'rank-2' : i === 2 ? 'rank-3' : '';
+      const rankIcon = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : i + 1;
+      return `<div class="leaderboard-row ${r.uid === myUid ? 'me' : ''}">
+        <div class="rank-num ${rankCls}">${rankIcon}</div>
+        <div class="avatar-circle">${r.avatar ? `<img src="${_esc(r.avatar)}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">` : '👤'}</div>
+        <div class="lb-name">${_esc(r.name)} ${r.uid === myUid ? '<span class="badge badge-primary" style="font-size:8px">You</span>' : ''}</div>
+        <div class="lb-xp">${r.hours}h</div>
+      </div>`;
+    }).join('') || '<div class="empty-state">No data yet this period</div>';
+  } catch(e) {
+    // Fallback: show just current user
+    const sd = getStudyData();
+    const total = Object.values(sd).reduce((a, v) => a + v, 0);
+    list.innerHTML = `<div class="leaderboard-row me">
+      <div class="rank-num">👤</div>
+      <div class="avatar-circle">📖</div>
+      <div class="lb-name">You (offline)</div>
+      <div class="lb-xp">${fmtSecs(total)}</div>
+    </div><div style="font-size:11px;color:var(--ink3);margin-top:10px;text-align:center">Sign in to see friends on the leaderboard</div>`;
+  }
+}
+
+// ── COINS SHOP ──
+const SHOP_ITEMS = [
+  { id:'theme_oled', name:'OLED Dark', icon:'🌑', cost:50, theme:'oled', desc:'Pure black OLED theme' },
+  { id:'theme_midnight', name:'Midnight', icon:'🌃', cost:30, theme:'midnight', desc:'Deep navy blue theme' },
+  { id:'theme_sakura', name:'Sakura', icon:'🌸', cost:40, theme:'sakura', desc:'Soft pink blossom theme' },
+  { id:'theme_ocean', name:'Ocean', icon:'🌊', cost:35, theme:'ocean', desc:'Cool blue ocean theme' },
+  { id:'badge_rainbow', name:'Rainbow Badge', icon:'🌈', cost:100, special:'rainbow_badge', desc:'Special rainbow profile badge' },
+  { id:'title_legend', name:'"Legend" Title', icon:'🦁', cost:200, special:'legend_title', desc:'Rare "Legend" title on profile' },
+];
+
+function renderCoins() {
+  const sd = getStudyData();
+  const totalMins = Object.values(sd).reduce((a, v) => a + v, 0) / 60;
+  const coins = Math.floor(totalMins / 10);
+  document.getElementById('coin-balance').textContent = coins;
+
+  const owned = JSON.parse(localStorage.getItem('tisa_v2_owned') || '[]');
+  document.getElementById('shop-grid').innerHTML = SHOP_ITEMS.map(item => {
+    const isOwned = owned.includes(item.id);
+    return `<div class="shop-item ${isOwned ? 'owned' : ''}" onclick="buyItem('${item.id}',${item.cost})">
+      <span class="shop-item-icon">${item.icon}</span>
+      <div class="shop-item-name">${_esc(item.name)}</div>
+      <div style="font-size:10px;color:var(--ink3);margin-bottom:6px">${_esc(item.desc)}</div>
+      ${isOwned ? '<span class="badge badge-success">✓ Owned</span>' : `<div class="shop-item-cost">🪙 ${item.cost}</div>`}
+    </div>`;
+  }).join('');
+}
+
+window.buyItem = function(id, cost) {
+  const sd = getStudyData();
+  const totalMins = Object.values(sd).reduce((a, v) => a + v, 0) / 60;
+  const coins = Math.floor(totalMins / 10);
+  const owned = JSON.parse(localStorage.getItem('tisa_v2_owned') || '[]');
+  if (owned.includes(id)) { toast('Already owned!'); return; }
+  if (coins < cost) { toast(`Need ${cost} coins (you have ${coins})`); return; }
+  const item = SHOP_ITEMS.find(i => i.id === id);
+  if (!item) return;
+  if (!confirm(`Buy "${item.name}" for 🪙 ${cost} coins?`)) return;
+  owned.push(id);
+  localStorage.setItem('tisa_v2_owned', JSON.stringify(owned));
+  if (item.theme) window.tisaTheme?.set(item.theme);
+  toast(`✅ Unlocked ${item.name}!`);
+  renderCoins();
+};
+
+// ── ACCOUNTABILITY ──
+function renderAccountability() {
+  const sd = getStudyData();
+  const streak = calcStreak(sd);
+  document.getElementById('streak-num').textContent = streak;
+  document.getElementById('streak-best').textContent = Math.max(streak, parseInt(localStorage.getItem('tisa_best_streak') || '0'));
+  const thisMonth = (() => {
+    const ym = today().slice(0, 7);
+    return Object.entries(sd).filter(([k, v]) => k.startsWith(ym) && v > 0).length;
+  })();
+  document.getElementById('streak-this-month').textContent = thisMonth;
+  document.getElementById('streak-msg').textContent = streak === 0 ? '💪 Start today and build your streak!'
+    : streak < 7 ? `🔥 ${streak} days! Keep it up — 7 days is your next milestone.`
+    : streak < 30 ? `⭐ Amazing ${streak}-day streak! 30 days next!`
+    : `🏆 Legendary ${streak}-day streak. You're unstoppable!`;
+
+  // Partner display
+  const partner = localStorage.getItem('tisa_v2_partner');
+  const partnerEl = document.getElementById('partner-display');
+  if (partner) {
+    partnerEl.innerHTML = `<div class="accountability-card">
+      <div class="avatar-circle">🤝</div>
+      <div style="flex:1"><div style="font-weight:800;color:var(--ink)">${_esc(partner)}</div>
+      <div style="font-size:11px;color:var(--ink3)">Accountability partner</div></div>
+      <button class="btn btn-ghost btn-sm" onclick="removePartner()">Remove</button>
+    </div>`;
+  }
+}
+
+window.sendPartnerRequest = function() {
+  const u = document.getElementById('partner-username').value.trim().replace('@', '');
+  if (!u) { toast('Enter a username'); return; }
+  localStorage.setItem('tisa_v2_partner', u);
+  toast(`✅ Linked with @${u} as accountability partner!`);
+  renderAccountability();
+};
+window.removePartner = function() {
+  localStorage.removeItem('tisa_v2_partner');
+  document.getElementById('partner-display').innerHTML = '';
+  toast('Partner removed');
+};
+
+// ── INIT ──
+window.requireAuth(null, () => {});
+renderGoals();
+</script>
+</body>
+</html>

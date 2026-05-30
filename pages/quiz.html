@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Quiz Generator — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.quiz-setup{display:flex;flex-direction:column;gap:14px}
+.quiz-container{display:none}
+.question-card{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:22px;margin-bottom:14px;animation:fadeUp .3s ease}
+.q-num{font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:2px;margin-bottom:8px}
+.q-text{font-size:15px;font-weight:700;color:var(--ink);margin-bottom:16px;line-height:1.5}
+.options-grid{display:grid;gap:8px}
+.option-btn{padding:11px 16px;border:1.5px solid var(--border);border-radius:12px;background:var(--bg);color:var(--ink);font-size:13px;font-weight:600;cursor:pointer;text-align:left;transition:all .18s;font-family:inherit;line-height:1.4}
+.option-btn:hover:not(.answered){background:var(--pglow);border-color:var(--primary)}
+.option-btn.correct{background:color-mix(in srgb,var(--success) 12%,transparent);border-color:var(--success);color:var(--success)}
+.option-btn.wrong{background:color-mix(in srgb,var(--danger) 12%,transparent);border-color:var(--danger);color:var(--danger)}
+.option-btn.reveal{background:color-mix(in srgb,var(--success) 8%,transparent);border-color:var(--success);color:var(--success);opacity:.7}
+.explanation-box{margin-top:12px;padding:12px 14px;background:var(--bg2);border-radius:12px;font-size:12px;color:var(--ink2);line-height:1.7;display:none;border-left:3px solid var(--primary)}
+.explanation-box.show{display:block}
+.quiz-score-card{text-align:center;padding:32px;background:var(--surface);border:1.5px solid var(--border);border-radius:24px}
+.score-big{font-family:'Space Mono',monospace;font-size:64px;font-weight:900;color:var(--primary);line-height:1}
+.score-label{font-size:13px;color:var(--ink3);font-weight:600;margin-top:6px}
+.progress-bar-quiz{height:8px;background:var(--bg2);border-radius:20px;overflow:hidden;margin-bottom:20px}
+.progress-fill-quiz{height:100%;background:var(--primary);border-radius:20px;transition:width .4s}
+.difficulty-chips{display:flex;gap:8px;flex-wrap:wrap}
+.diff-chip{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);background:var(--bg);color:var(--ink2);font-family:inherit;transition:all .15s}
+.diff-chip.active{border-color:var(--primary);background:var(--pglow);color:var(--primary)}
+.type-chip{padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;cursor:pointer;border:1.5px solid var(--border);background:var(--bg);color:var(--ink2);font-family:inherit;transition:all .15s}
+.type-chip.active{border-color:var(--primary);background:var(--pglow);color:var(--primary)}
+#generating-overlay{display:none;flex-direction:column;align-items:center;justify-content:center;padding:48px;text-align:center;gap:16px}
+#generating-overlay.show{display:flex}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-links">
+    <a href="../index.html" class="tisa-nav-link">← Back to App</a>
+  </div>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div>
+      <h1>🧠 AI Quiz Generator</h1>
+      <p>Paste your notes — get instant MCQs, true/false, and short answer questions</p>
+    </div>
+  </div>
+
+  <!-- SETUP PANEL -->
+  <div id="setup-panel">
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">📝</span> Your Notes / Topic</div>
+      <div class="input-group">
+        <label class="input-label">Paste text, chapter summary, or just write a topic</label>
+        <textarea class="input" id="notes-input" rows="7" maxlength="8000"
+          placeholder="e.g. Paste your Biology chapter on Cell Division here... or just type 'Photosynthesis Class 11'"></textarea>
+        <div style="font-size:10px;color:var(--ink3);margin-top:4px;font-weight:600" id="char-count">0 / 8000</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Subject</label>
+          <select class="input select" id="quiz-subject">
+            <option value="">Auto-detect</option>
+            <option>Physics</option><option>Chemistry</option><option>Biology</option>
+            <option>Mathematics</option><option>English</option><option>History</option>
+            <option>Geography</option><option>Economics</option><option>Computer Science</option>
+          </select>
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Number of Questions</label>
+          <select class="input select" id="quiz-count">
+            <option value="5">5 questions</option>
+            <option value="10" selected>10 questions</option>
+            <option value="15">15 questions</option>
+            <option value="20">20 questions</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="input-group" style="margin-bottom:14px">
+        <label class="input-label">Question Types</label>
+        <div class="chips-row" id="type-chips">
+          <button class="type-chip active" data-type="mcq">Multiple Choice</button>
+          <button class="type-chip active" data-type="tf">True / False</button>
+          <button class="type-chip" data-type="fill">Fill in the Blank</button>
+        </div>
+      </div>
+
+      <div class="input-group" style="margin-bottom:20px">
+        <label class="input-label">Difficulty</label>
+        <div class="difficulty-chips">
+          <button class="diff-chip" data-diff="easy">🟢 Easy</button>
+          <button class="diff-chip active" data-diff="medium">🟡 Medium</button>
+          <button class="diff-chip" data-diff="hard">🔴 Hard</button>
+          <button class="diff-chip" data-diff="mixed">🎲 Mixed</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-lg" id="generate-btn" onclick="generateQuiz()" style="width:100%">
+        ✨ Generate Quiz
+      </button>
+    </div>
+
+    <!-- Generating state -->
+    <div class="card" id="generating-card" style="display:none">
+      <div id="generating-overlay" class="show">
+        <div class="ai-thinking"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div>
+        <div style="font-size:15px;font-weight:800;color:var(--ink)">Generating your quiz...</div>
+        <div style="font-size:12px;color:var(--ink3)" id="gen-status">Analysing your notes</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUIZ PANEL -->
+  <div id="quiz-panel" style="display:none">
+    <!-- Progress -->
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div style="font-size:12px;font-weight:700;color:var(--ink3)">
+        Question <span id="q-current">1</span> of <span id="q-total">10</span>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="badge badge-success" id="score-correct">✓ 0</span>
+        <span class="badge badge-danger" id="score-wrong">✗ 0</span>
+        <button class="btn btn-ghost btn-sm" onclick="exitQuiz()">Exit</button>
+      </div>
+    </div>
+    <div class="progress-bar-quiz"><div class="progress-fill-quiz" id="q-progress" style="width:0%"></div></div>
+
+    <div id="questions-container"></div>
+
+    <div style="display:flex;gap:10px;margin-top:8px">
+      <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()" style="flex:1;display:none">
+        Next Question →
+      </button>
+      <button class="btn btn-outline btn-sm" onclick="skipQuestion()" id="skip-btn">Skip</button>
+    </div>
+  </div>
+
+  <!-- RESULTS PANEL -->
+  <div id="results-panel" style="display:none">
+    <div class="quiz-score-card">
+      <div style="font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:2px;margin-bottom:12px">Quiz Complete 🎯</div>
+      <div class="score-big" id="final-score">0%</div>
+      <div class="score-label" id="final-label">0 of 0 correct</div>
+      <div style="margin:20px 0">
+        <div class="progress-bar"><div class="progress-fill" id="final-progress" style="width:0%"></div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px">
+        <div class="stat-box"><div class="stat-num" id="res-correct" style="color:var(--success)">0</div><div class="stat-lbl">Correct</div></div>
+        <div class="stat-box"><div class="stat-num" id="res-wrong" style="color:var(--danger)">0</div><div class="stat-lbl">Wrong</div></div>
+        <div class="stat-box"><div class="stat-num" id="res-skip">0</div><div class="stat-lbl">Skipped</div></div>
+      </div>
+      <div id="grade-msg" style="font-size:14px;font-weight:700;color:var(--ink);margin-bottom:20px"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+        <button class="btn btn-primary" onclick="retryQuiz()">🔄 Retry Same Quiz</button>
+        <button class="btn btn-outline" onclick="newQuiz()">✨ New Quiz</button>
+        <button class="btn btn-ghost btn-sm" onclick="reviewQuiz()">📖 Review Answers</button>
+      </div>
+    </div>
+
+    <!-- Review section (hidden until clicked) -->
+    <div id="review-section" style="display:none;margin-top:20px">
+      <h2 style="margin-bottom:14px">📖 Answer Review</h2>
+      <div id="review-container"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+let _questions = [], _current = 0, _correct = 0, _wrong = 0, _skipped = 0;
+let _answered = [], _difficulty = 'medium', _types = ['mcq','tf'];
+let _originalNotes = '', _quizCache = null;
+
+// Chip selection
+document.querySelectorAll('.diff-chip').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.diff-chip').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    _difficulty = b.dataset.diff;
+  });
+});
+document.querySelectorAll('.type-chip').forEach(b => {
+  b.addEventListener('click', () => {
+    b.classList.toggle('active');
+    _types = [...document.querySelectorAll('.type-chip.active')].map(x => x.dataset.type);
+    if (_types.length === 0) { b.classList.add('active'); _types = [b.dataset.type]; }
+  });
+});
+
+// Char count
+document.getElementById('notes-input').addEventListener('input', function() {
+  document.getElementById('char-count').textContent = `${this.value.length} / 8000`;
+});
+
+window.generateQuiz = async function() {
+  const notes = document.getElementById('notes-input').value.trim();
+  const subject = document.getElementById('quiz-subject').value;
+  const count = parseInt(document.getElementById('quiz-count').value);
+  if (!notes) { toast('Please enter your notes or a topic first ✏️'); return; }
+
+  _originalNotes = notes;
+  document.getElementById('setup-panel').style.display = 'none';
+  document.getElementById('generating-card').style.display = 'block';
+
+  const statuses = ['Analysing your notes', 'Identifying key concepts', 'Crafting questions', 'Generating answer options', 'Almost ready...'];
+  let si = 0;
+  const statusTimer = setInterval(() => {
+    si = (si + 1) % statuses.length;
+    document.getElementById('gen-status').textContent = statuses[si];
+  }, 1800);
+
+  try {
+    const typeDesc = _types.map(t => ({ mcq:'Multiple Choice (4 options)', tf:'True/False', fill:'Fill in the blank' }[t])).join(', ');
+    const prompt = `You are a smart exam question generator. Generate exactly ${count} quiz questions from the following study material.
+
+Material: """
+${notes.substring(0, 4000)}
+"""
+
+Rules:
+- Difficulty: ${_difficulty} (${_difficulty === 'mixed' ? 'mix of easy, medium and hard' : _difficulty})
+- Question types: ${typeDesc}
+- ${subject ? `Subject context: ${subject}` : 'Auto-detect subject'}
+- Make questions test genuine understanding, not just memory
+- For MCQ: provide exactly 4 options, clearly mark the correct one
+- For True/False: make the statement clear and unambiguous
+- For Fill-in-blank: use ___ for the blank, provide the answer
+- Include a brief explanation for each answer
+
+Respond ONLY with valid JSON array, no markdown:
+[
+  {
+    "type": "mcq",
+    "question": "...",
+    "options": ["A) ...", "B) ...", "C) ...", "D) ..."],
+    "correct": 0,
+    "explanation": "..."
+  },
+  {
+    "type": "tf",
+    "question": "...",
+    "correct": true,
+    "explanation": "..."
+  },
+  {
+    "type": "fill",
+    "question": "The ___ is responsible for...",
+    "answer": "...",
+    "explanation": "..."
+  }
+]`;
+
+    const data = await window.tisaAIJson(prompt);
+    clearInterval(statusTimer);
+    _quizCache = data;
+    startQuiz(data);
+  } catch(e) {
+    clearInterval(statusTimer);
+    document.getElementById('generating-card').style.display = 'none';
+    document.getElementById('setup-panel').style.display = 'block';
+    toast('❌ ' + (e.message || 'Failed to generate quiz. Check your Gemini API key in Settings.'));
+  }
+};
+
+function startQuiz(questions) {
+  _questions = questions;
+  _current = 0; _correct = 0; _wrong = 0; _skipped = 0;
+  _answered = new Array(questions.length).fill(null);
+
+  document.getElementById('generating-card').style.display = 'none';
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('quiz-panel').style.display = 'block';
+  document.getElementById('q-total').textContent = questions.length;
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = _questions[_current];
+  if (!q) { showResults(); return; }
+
+  document.getElementById('q-current').textContent = _current + 1;
+  document.getElementById('q-progress').style.width = `${(_current / _questions.length) * 100}%`;
+  document.getElementById('score-correct').textContent = `✓ ${_correct}`;
+  document.getElementById('score-wrong').textContent = `✗ ${_wrong}`;
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('skip-btn').style.display = '';
+
+  const container = document.getElementById('questions-container');
+
+  let html = `<div class="question-card">
+    <div class="q-num">Question ${_current + 1} · ${q.type === 'mcq' ? 'Multiple Choice' : q.type === 'tf' ? 'True / False' : 'Fill in the Blank'}</div>
+    <div class="q-text">${_esc(q.question)}</div>
+    <div class="options-grid" id="options-${_current}">`;
+
+  if (q.type === 'mcq') {
+    q.options.forEach((opt, i) => {
+      html += `<button class="option-btn" onclick="answerMCQ(${i})" id="opt-${i}">${_esc(opt)}</button>`;
+    });
+  } else if (q.type === 'tf') {
+    html += `<button class="option-btn" onclick="answerTF(true)" id="opt-true">✅ True</button>`;
+    html += `<button class="option-btn" onclick="answerTF(false)" id="opt-false">❌ False</button>`;
+  } else {
+    html += `<div style="display:flex;gap:8px">
+      <input class="input" id="fill-ans" placeholder="Type your answer..." style="flex:1" onkeydown="if(event.key==='Enter')answerFill()">
+      <button class="btn btn-primary" onclick="answerFill()">Check</button>
+    </div>`;
+  }
+
+  html += `</div><div class="explanation-box" id="exp-${_current}">${q.explanation ? '💡 ' + _esc(q.explanation) : ''}</div></div>`;
+  container.innerHTML = html;
+
+  if (q.type === 'fill') setTimeout(() => document.getElementById('fill-ans')?.focus(), 100);
+}
+
+window.answerMCQ = function(chosen) {
+  const q = _questions[_current];
+  disableOptions();
+  const opts = document.querySelectorAll(`#options-${_current} .option-btn`);
+  if (chosen === q.correct) {
+    opts[chosen].classList.add('correct');
+    _correct++; haptic('success');
+  } else {
+    opts[chosen].classList.add('wrong');
+    opts[q.correct].classList.add('reveal');
+    _wrong++; haptic('medium');
+  }
+  document.getElementById(`exp-${_current}`).classList.add('show');
+  document.getElementById('next-btn').style.display = '';
+  document.getElementById('skip-btn').style.display = 'none';
+  _answered[_current] = chosen;
+};
+
+window.answerTF = function(chosen) {
+  const q = _questions[_current];
+  disableOptions();
+  const correctEl = document.getElementById(chosen ? 'opt-true' : 'opt-false');
+  const wrongEl = document.getElementById(chosen ? 'opt-false' : 'opt-true');
+  if (chosen === q.correct) { correctEl.classList.add('correct'); _correct++; haptic('success'); }
+  else { correctEl.classList.add('wrong'); wrongEl.classList.add('reveal'); _wrong++; haptic('medium'); }
+  document.getElementById(`exp-${_current}`).classList.add('show');
+  document.getElementById('next-btn').style.display = '';
+  document.getElementById('skip-btn').style.display = 'none';
+  _answered[_current] = chosen;
+};
+
+window.answerFill = function() {
+  const q = _questions[_current];
+  const inp = document.getElementById('fill-ans');
+  if (!inp) return;
+  const userAns = inp.value.trim().toLowerCase();
+  const correctAns = (q.answer || '').toLowerCase();
+  const isCorrect = userAns === correctAns || correctAns.includes(userAns) || userAns.includes(correctAns);
+  inp.disabled = true;
+  inp.style.borderColor = isCorrect ? 'var(--success)' : 'var(--danger)';
+  inp.style.color = isCorrect ? 'var(--success)' : 'var(--danger)';
+  if (!isCorrect) {
+    const hint = document.createElement('div');
+    hint.style.cssText = 'font-size:11px;font-weight:700;color:var(--success);margin-top:5px';
+    hint.textContent = `✓ Answer: ${q.answer}`;
+    inp.parentNode.appendChild(hint);
+  }
+  if (isCorrect) { _correct++; haptic('success'); } else { _wrong++; haptic('medium'); }
+  document.getElementById(`exp-${_current}`).classList.add('show');
+  document.getElementById('next-btn').style.display = '';
+  document.getElementById('skip-btn').style.display = 'none';
+  _answered[_current] = userAns;
+};
+
+function disableOptions() {
+  document.querySelectorAll(`#options-${_current} .option-btn`).forEach(b => {
+    b.classList.add('answered');
+    b.disabled = true;
+  });
+}
+
+window.nextQuestion = function() {
+  _current++;
+  if (_current >= _questions.length) showResults();
+  else renderQuestion();
+};
+
+window.skipQuestion = function() {
+  _skipped++;
+  _answered[_current] = null;
+  _current++;
+  if (_current >= _questions.length) showResults();
+  else renderQuestion();
+};
+
+function showResults() {
+  document.getElementById('quiz-panel').style.display = 'none';
+  document.getElementById('results-panel').style.display = 'block';
+  document.getElementById('review-section').style.display = 'none';
+
+  const total = _questions.length - _skipped;
+  const pct = total > 0 ? Math.round((_correct / _questions.length) * 100) : 0;
+  document.getElementById('final-score').textContent = pct + '%';
+  document.getElementById('final-label').textContent = `${_correct} of ${_questions.length} correct`;
+  document.getElementById('final-progress').style.width = pct + '%';
+  document.getElementById('res-correct').textContent = _correct;
+  document.getElementById('res-wrong').textContent = _wrong;
+  document.getElementById('res-skip').textContent = _skipped;
+
+  const grades = [
+    [90, '🏆 Outstanding! You really know this material.'],
+    [75, '🌟 Great job! Strong understanding overall.'],
+    [60, '📚 Good effort! Review the missed questions.'],
+    [40, '💪 Keep going! More practice will help.'],
+    [0,  '🌱 Don\'t worry — review your notes and try again!']
+  ];
+  document.getElementById('grade-msg').textContent = grades.find(([min]) => pct >= min)?.[1] || '';
+
+  // Save to Firebase
+  savequizResult(pct);
+}
+
+async function savequizResult(pct) {
+  try {
+    const u = await window.requireAuth(null, () => {});
+    if (!u) return;
+    await window.tisaSaveUserData({
+      quizHistory: window._fs?.serverTimestamp ? undefined : undefined
+    });
+    if (window._fs && window._db && window._CU) {
+      await window._fs.addDoc(window._fs.collection(window._db, 'users', window._CU.uid, 'quizzes'), {
+        score: pct, correct: _correct, wrong: _wrong, skipped: _skipped,
+        total: _questions.length, ts: new Date().toISOString(),
+        subject: document.getElementById('quiz-subject').value || 'General'
+      });
+    }
+  } catch(e) { /* silent */ }
+}
+
+window.retryQuiz = function() {
+  if (_quizCache) startQuiz(_quizCache);
+};
+
+window.newQuiz = function() {
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('setup-panel').style.display = 'block';
+};
+
+window.exitQuiz = function() {
+  if (!confirm('Exit quiz? Your progress will be lost.')) return;
+  document.getElementById('quiz-panel').style.display = 'none';
+  document.getElementById('setup-panel').style.display = 'block';
+};
+
+window.reviewQuiz = function() {
+  const sec = document.getElementById('review-section');
+  sec.style.display = sec.style.display === 'none' ? 'block' : 'none';
+  if (sec.style.display === 'none') return;
+
+  const container = document.getElementById('review-container');
+  container.innerHTML = _questions.map((q, i) => {
+    const userAns = _answered[i];
+    const isSkipped = userAns === null;
+    const isCorrect = !isSkipped && (
+      q.type === 'mcq' ? userAns === q.correct :
+      q.type === 'tf'  ? userAns === q.correct :
+      (q.answer || '').toLowerCase().includes(String(userAns).toLowerCase())
+    );
+    const statusIcon = isSkipped ? '⏭' : isCorrect ? '✅' : '❌';
+    return `<div class="question-card">
+      <div class="q-num">${statusIcon} Question ${i + 1}</div>
+      <div class="q-text">${_esc(q.question)}</div>
+      ${q.type === 'mcq' && q.options ? `<div style="font-size:12px;color:var(--success);font-weight:700;margin-bottom:6px">✓ ${_esc(q.options[q.correct])}</div>` :
+        q.type === 'tf' ? `<div style="font-size:12px;color:var(--success);font-weight:700;margin-bottom:6px">✓ ${q.correct ? 'True' : 'False'}</div>` :
+        q.answer ? `<div style="font-size:12px;color:var(--success);font-weight:700;margin-bottom:6px">✓ ${_esc(q.answer)}</div>` : ''}
+      ${q.explanation ? `<div class="explanation-box show">💡 ${_esc(q.explanation)}</div>` : ''}
+    </div>`;
+  }).join('');
+};
+
+// Auth on load
+window.requireAuth(u => {
+  // logged in
+}, () => {
+  toast('Using offline mode — results won\'t be saved');
+});
+</script>
+</body>
+</html>

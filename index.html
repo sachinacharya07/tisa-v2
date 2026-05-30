@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TISA v2 — Track. Improve. Study. Ace.</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#5c7a3e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/tisa.css">
+<style>
+/* ── HERO ── */
+.hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;position:relative;overflow:hidden}
+.hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% -10%,color-mix(in srgb,var(--primary) 18%,transparent),transparent 70%);pointer-events:none}
+.hero-logo{font-family:var(--font-head);font-size:clamp(48px,10vw,96px);font-weight:400;color:var(--primary);letter-spacing:20px;margin-bottom:4px;line-height:1}
+.hero-tagline{font-size:11px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:5px;margin-bottom:32px}
+.hero-headline{font-size:clamp(18px,3.5vw,30px);font-weight:800;color:var(--ink);max-width:580px;line-height:1.4;margin-bottom:14px}
+.hero-sub{font-size:clamp(13px,2vw,16px);color:var(--ink2);max-width:440px;line-height:1.7;margin-bottom:36px}
+.hero-btns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-bottom:48px}
+.hero-scroll{font-size:11px;font-weight:700;color:var(--ink3);letter-spacing:2px;text-transform:uppercase;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;animation:pulse 2s infinite}
+.hero-scroll-arrow{font-size:18px}
+
+/* ── STATS BAR ── */
+.stats-bar{background:var(--surface);border-top:1px solid var(--border2);border-bottom:1px solid var(--border2);padding:16px 20px;display:flex;align-items:center;justify-content:center;gap:40px;flex-wrap:wrap}
+.stats-bar-item{text-align:center}
+.stats-bar-num{font-family:'Space Mono',monospace;font-size:20px;font-weight:900;color:var(--primary)}
+.stats-bar-lbl{font-size:9px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:1.5px;margin-top:2px}
+
+/* ── FEATURES GRID ── */
+.features-section{padding:60px 20px;max-width:1100px;margin:0 auto}
+.section-eyebrow{font-size:10px;font-weight:800;color:var(--primary);text-transform:uppercase;letter-spacing:3px;margin-bottom:10px;text-align:center}
+.section-title{font-size:clamp(22px,4vw,36px);font-weight:900;color:var(--ink);text-align:center;margin-bottom:8px;font-family:var(--font-head)}
+.section-sub{font-size:14px;color:var(--ink2);text-align:center;max-width:480px;margin:0 auto 40px;line-height:1.7}
+.feature-card{background:var(--surface);border:1.5px solid var(--border);border-radius:24px;padding:28px;display:flex;flex-direction:column;transition:all .25s;cursor:pointer;text-decoration:none;color:inherit;position:relative;overflow:hidden}
+.feature-card::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at top left,color-mix(in srgb,var(--primary) 6%,transparent),transparent 60%);opacity:0;transition:opacity .3s}
+.feature-card:hover::before{opacity:1}
+.feature-card:hover{transform:translateY(-4px);box-shadow:0 20px 48px rgba(92,122,62,.15);border-color:color-mix(in srgb,var(--primary) 40%,var(--border))}
+.feature-icon{font-size:36px;margin-bottom:14px;display:block}
+.feature-title{font-size:16px;font-weight:900;color:var(--ink);margin-bottom:6px;font-family:var(--font-head)}
+.feature-desc{font-size:12px;color:var(--ink2);line-height:1.7;flex:1;margin-bottom:14px}
+.feature-tags{display:flex;gap:5px;flex-wrap:wrap}
+.feature-tag{font-size:9px;font-weight:800;background:var(--bg2);color:var(--ink3);padding:2px 7px;border-radius:10px;text-transform:uppercase;letter-spacing:.5px}
+.feature-arrow{position:absolute;top:20px;right:20px;color:var(--ink3);font-size:14px;transition:all .2s}
+.feature-card:hover .feature-arrow{color:var(--primary);transform:translate(2px,-2px)}
+.feature-new-badge{position:absolute;top:16px;right:44px;font-size:8px;font-weight:900;background:var(--primary);color:#fff;padding:2px 7px;border-radius:20px;text-transform:uppercase;letter-spacing:1px}
+
+/* ── LIVE STATS ── */
+.live-card{background:linear-gradient(135deg,var(--primary),var(--pd));border-radius:24px;padding:28px;color:#fff;position:relative;overflow:hidden}
+.live-card::after{content:'LIVE';position:absolute;top:16px;right:16px;font-size:8px;font-weight:900;background:rgba(255,255,255,.25);border-radius:20px;padding:3px 8px;letter-spacing:2px}
+
+/* ── QUICK ACTIONS ── */
+.quick-action{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--surface);border:1.5px solid var(--border);border-radius:16px;cursor:pointer;text-decoration:none;color:inherit;transition:all .18s}
+.quick-action:hover{border-color:var(--primary);background:var(--pglow);transform:translateX(4px)}
+.qa-icon{font-size:22px;width:42px;height:42px;border-radius:12px;background:var(--bg2);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.qa-title{font-size:13px;font-weight:800;color:var(--ink)}
+.qa-sub{font-size:11px;color:var(--ink3);font-weight:600}
+
+/* ── INSTALL BANNER ── */
+.install-banner{background:linear-gradient(135deg,var(--primary),color-mix(in srgb,var(--primary) 70%,#1a3a0a));border-radius:20px;padding:20px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;color:#fff;margin:0 20px 20px}
+.install-banner h3{font-size:16px;font-weight:900;margin-bottom:3px;color:#fff}
+.install-banner p{font-size:12px;opacity:.85;margin:0}
+
+/* ── THEME SWITCHER ── */
+.theme-switcher{position:fixed;bottom:20px;right:20px;background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:10px 14px;display:flex;gap:8px;align-items:center;box-shadow:var(--shl);z-index:100}
+
+/* ── MOBILE NAV ── */
+.mob-bottom-nav{display:none;position:fixed;bottom:0;left:0;right:0;background:var(--surface);border-top:1px solid var(--border2);padding:8px 4px;z-index:400;gap:0}
+.mob-nav-btn{display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;padding:6px 4px;border:none;background:none;cursor:pointer;font-family:inherit;color:var(--ink3);transition:color .18s;font-size:9px;font-weight:700}
+.mob-nav-btn.active,.mob-nav-btn:hover{color:var(--primary)}
+.mob-nav-icon{font-size:20px;line-height:1}
+
+@media(max-width:760px){
+  .mob-bottom-nav{display:flex}
+  .hero-logo{letter-spacing:10px}
+  .stats-bar{gap:20px}
+  .theme-switcher{bottom:70px;right:12px}
+  .install-banner{margin:0 12px 12px}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HERO ── -->
+<section class="hero" id="hero">
+  <div class="hero-bg"></div>
+  <div style="position:relative;z-index:1">
+    <div class="hero-logo">TISA</div>
+    <div class="hero-tagline">Track · Improve · Study · Ace</div>
+    <h1 class="hero-headline">Your complete AI-powered study companion</h1>
+    <p class="hero-sub">Quiz generation, smart scheduling, mistake analysis, flashcards with spaced repetition, and deep analytics — all in one place.</p>
+    <div class="hero-btns">
+      <a href="pages/quiz.html" class="btn btn-primary btn-lg">✨ Generate a Quiz</a>
+      <button class="btn btn-outline btn-lg" onclick="scrollToFeatures()">Explore Features ↓</button>
+    </div>
+    <div id="install-btn-hero" style="display:none;margin-bottom:24px">
+      <button class="btn btn-outline" onclick="window.tisaInstall()">📱 Install App</button>
+    </div>
+    <div class="hero-scroll" onclick="scrollToFeatures()">
+      <span>Scroll to explore</span>
+      <span class="hero-scroll-arrow">↓</span>
+    </div>
+  </div>
+</section>
+
+<!-- ── LIVE STATS BAR ── -->
+<div class="stats-bar" id="stats-bar">
+  <div class="stats-bar-item"><div class="stats-bar-num" id="sb-today">—</div><div class="stats-bar-lbl">Today</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-num" id="sb-streak">—</div><div class="stats-bar-lbl">Streak 🔥</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-num" id="sb-total">—</div><div class="stats-bar-lbl">All Time</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-num" id="sb-tasks">—</div><div class="stats-bar-lbl">Tasks Done</div></div>
+  <div class="stats-bar-item"><div class="stats-bar-num" id="sb-goal">—</div><div class="stats-bar-lbl">Daily Goal</div></div>
+</div>
+
+<!-- ── INSTALL BANNER ── -->
+<div class="install-banner" id="install-banner" style="display:none">
+  <div style="font-size:28px">📱</div>
+  <div style="flex:1">
+    <h3>Install TISA on your phone</h3>
+    <p>Works offline, loads instantly, and feels like a native app</p>
+  </div>
+  <button class="btn" style="background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.3)" onclick="window.tisaInstall()">Install</button>
+  <button class="btn btn-ghost" style="color:rgba(255,255,255,.7)" onclick="document.getElementById('install-banner').style.display='none'">✕</button>
+</div>
+
+<!-- ── MAIN FEATURES ── -->
+<section class="features-section" id="features">
+  <div class="section-eyebrow">AI-Powered Features</div>
+  <h2 class="section-title">Everything you need to ace your exams</h2>
+  <p class="section-sub">Built for Class 12 and competitive exam students. All tools work offline after first load.</p>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:40px">
+
+    <a href="pages/quiz.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-new-badge">NEW</span>
+      <span class="feature-icon">🧠</span>
+      <div class="feature-title">AI Quiz Generator</div>
+      <div class="feature-desc">Paste your notes or a topic — get instant MCQs, True/False, and fill-in-the-blank questions with explanations.</div>
+      <div class="feature-tags"><span class="feature-tag">AI</span><span class="feature-tag">MCQ</span><span class="feature-tag">Instant</span></div>
+    </a>
+
+    <a href="pages/schedule.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-new-badge">NEW</span>
+      <span class="feature-icon">📅</span>
+      <div class="feature-title">AI Study Scheduler</div>
+      <div class="feature-desc">Enter your exam dates and available hours — get a full optimised week-by-week study plan tailored to you.</div>
+      <div class="feature-tags"><span class="feature-tag">AI</span><span class="feature-tag">Planning</span><span class="feature-tag">Exams</span></div>
+    </a>
+
+    <a href="pages/mistakes.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-new-badge">NEW</span>
+      <span class="feature-icon">🔍</span>
+      <div class="feature-title">Mistake Analyser</div>
+      <div class="feature-desc">AI finds patterns in your mistake journal — concept gaps, careless errors, subject weaknesses — and gives an action plan.</div>
+      <div class="feature-tags"><span class="feature-tag">AI</span><span class="feature-tag">Patterns</span><span class="feature-tag">Journal</span></div>
+    </a>
+
+    <a href="pages/explainer.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-icon">💡</span>
+      <div class="feature-title">Concept Explainer</div>
+      <div class="feature-desc">Ask anything while you study. Get simple, detailed, exam-focused, or analogy-based explanations instantly.</div>
+      <div class="feature-tags"><span class="feature-tag">AI</span><span class="feature-tag">Timer</span><span class="feature-tag">Tutor</span></div>
+    </a>
+
+    <a href="pages/flashcards.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-new-badge">NEW</span>
+      <span class="feature-icon">🃏</span>
+      <div class="feature-title">AI Flashcards (SM-2)</div>
+      <div class="feature-desc">Generate flashcard decks from any text. Study with spaced repetition — cards you struggle with come back sooner.</div>
+      <div class="feature-tags"><span class="feature-tag">AI</span><span class="feature-tag">SM-2</span><span class="feature-tag">Memory</span></div>
+    </a>
+
+    <a href="pages/analytics.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-icon">📊</span>
+      <div class="feature-title">Performance Analytics</div>
+      <div class="feature-desc">Subject pie chart, score trends, best study times, mood vs performance correlation, and predicted scores.</div>
+      <div class="feature-tags"><span class="feature-tag">Analytics</span><span class="feature-tag">PDF Export</span></div>
+    </a>
+
+    <a href="pages/goals.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-icon">🎯</span>
+      <div class="feature-title">Goals & Motivation</div>
+      <div class="feature-desc">Weekly goals, XP levels, achievement badges, study coins shop, and accountability partner linking.</div>
+      <div class="feature-tags"><span class="feature-tag">Gamification</span><span class="feature-tag">Streaks</span></div>
+    </a>
+
+    <a href="pages/tools.html" class="feature-card">
+      <span class="feature-arrow">↗</span>
+      <span class="feature-icon">🛠️</span>
+      <div class="feature-title">Study Tools</div>
+      <div class="feature-desc">Session notes, full timer history, syllabus topic tracker, and a mock test builder with auto-grading.</div>
+      <div class="feature-tags"><span class="feature-tag">Timer</span><span class="feature-tag">Syllabus</span><span class="feature-tag">Mock Tests</span></div>
+    </a>
+
+  </div>
+
+  <!-- Quick actions -->
+  <div class="section-eyebrow" style="margin-top:40px">Quick Actions</div>
+  <h2 class="section-title" style="font-size:22px;margin-bottom:24px">Jump right in</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:48px">
+    <a href="pages/quiz.html" class="quick-action"><div class="qa-icon">🧠</div><div><div class="qa-title">Generate Quiz</div><div class="qa-sub">From notes or topic</div></div></a>
+    <a href="pages/flashcards.html" class="quick-action"><div class="qa-icon">🃏</div><div><div class="qa-title">Create Flashcards</div><div class="qa-sub">AI-generated decks</div></div></a>
+    <a href="pages/schedule.html" class="quick-action"><div class="qa-icon">📅</div><div><div class="qa-title">Plan My Week</div><div class="qa-sub">AI study schedule</div></div></a>
+    <a href="pages/explainer.html" class="quick-action"><div class="qa-icon">💡</div><div><div class="qa-title">Explain a Concept</div><div class="qa-sub">Instant AI tutor</div></div></a>
+    <a href="pages/analytics.html" class="quick-action"><div class="qa-icon">📊</div><div><div class="qa-title">View Analytics</div><div class="qa-sub">Your performance stats</div></div></a>
+    <a href="pages/goals.html" class="quick-action"><div class="qa-icon">🏆</div><div><div class="qa-title">Check Badges</div><div class="qa-sub">Goals & motivation</div></div></a>
+    <a href="pages/mistakes.html" class="quick-action"><div class="qa-icon">🔍</div><div><div class="qa-title">Analyse Mistakes</div><div class="qa-sub">Find your patterns</div></div></a>
+    <a href="pages/tools.html" class="quick-action"><div class="qa-icon">📝</div><div><div class="qa-title">Mock Test Builder</div><div class="qa-sub">Create and take tests</div></div></a>
+  </div>
+
+  <!-- Live stats card -->
+  <div class="live-card">
+    <div style="font-size:10px;font-weight:800;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px;opacity:.8">Your Stats Right Now</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:16px" id="live-stats-grid">
+      <div><div style="font-family:'Space Mono',monospace;font-size:24px;font-weight:900" id="ls-today">—</div><div style="font-size:10px;opacity:.8;margin-top:3px">Today</div></div>
+      <div><div style="font-family:'Space Mono',monospace;font-size:24px;font-weight:900" id="ls-streak">—</div><div style="font-size:10px;opacity:.8;margin-top:3px">Day Streak</div></div>
+      <div><div style="font-family:'Space Mono',monospace;font-size:24px;font-weight:900" id="ls-xp">—</div><div style="font-size:10px;opacity:.8;margin-top:3px">Total XP</div></div>
+      <div><div style="font-family:'Space Mono',monospace;font-size:24px;font-weight:900" id="ls-badges">—</div><div style="font-size:10px;opacity:.8;margin-top:3px">Badges</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ── -->
+<footer style="background:var(--surface);border-top:1px solid var(--border2);padding:32px 20px;text-align:center;margin-top:40px">
+  <div style="font-family:var(--font-head);font-size:28px;color:var(--primary);letter-spacing:12px;margin-bottom:6px">TISA</div>
+  <div style="font-size:10px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:3px;margin-bottom:16px">Track · Improve · Study · Ace</div>
+  <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin-bottom:16px">
+    <a href="pages/quiz.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Quiz Generator</a>
+    <a href="pages/schedule.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Study Scheduler</a>
+    <a href="pages/flashcards.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Flashcards</a>
+    <a href="pages/analytics.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Analytics</a>
+    <a href="pages/goals.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Goals</a>
+    <a href="pages/tools.html" style="font-size:12px;font-weight:700;color:var(--ink2);text-decoration:none">Tools</a>
+  </div>
+  <div style="font-size:11px;color:var(--ink3)">made with 💚 by sachin · TISA v2.0</div>
+</footer>
+
+<!-- ── THEME SWITCHER ── -->
+<div class="theme-switcher">
+  <span style="font-size:10px;font-weight:700;color:var(--ink3)">Theme</span>
+  <div class="theme-dot" style="background:#5c7a3e" onclick="setTheme('light')" data-t="light" title="Light"></div>
+  <div class="theme-dot" style="background:#232a1c" onclick="setTheme('dark')" data-t="dark" title="Dark"></div>
+  <div class="theme-dot" style="background:#c8527a" onclick="setTheme('sakura')" data-t="sakura" title="Sakura"></div>
+  <div class="theme-dot" style="background:#1a6fa8" onclick="setTheme('ocean')" data-t="ocean" title="Ocean"></div>
+  <div class="theme-dot" style="background:#000" onclick="setTheme('oled')" data-t="oled" title="OLED"></div>
+</div>
+
+<!-- ── MOBILE BOTTOM NAV ── -->
+<nav class="mob-bottom-nav">
+  <button class="mob-nav-btn active" onclick="scrollToTop()"><span class="mob-nav-icon">🏠</span>Home</button>
+  <a href="pages/quiz.html" class="mob-nav-btn"><span class="mob-nav-icon">🧠</span>Quiz</a>
+  <a href="pages/flashcards.html" class="mob-nav-btn"><span class="mob-nav-icon">🃏</span>Cards</a>
+  <a href="pages/analytics.html" class="mob-nav-btn"><span class="mob-nav-icon">📊</span>Stats</a>
+  <a href="pages/goals.html" class="mob-nav-btn"><span class="mob-nav-icon">🎯</span>Goals</a>
+</nav>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import './js/tisa.js';
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ── THEME ──
+window.setTheme = function(t) {
+  window.tisaTheme.set(t);
+  document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', d.dataset.t === t));
+};
+document.querySelectorAll('.theme-dot').forEach(d => {
+  if (d.dataset.t === window.tisaTheme.get()) d.classList.add('active');
+});
+
+// ── SCROLL HELPERS ──
+window.scrollToFeatures = function() { document.getElementById('features').scrollIntoView({ behavior: 'smooth' }); };
+window.scrollToTop = function() { window.scrollTo({ top: 0, behavior: 'smooth' }); };
+
+// ── LIVE STATS ──
+function loadStats() {
+  try {
+    const sd = JSON.parse(localStorage.getItem('tisa_data') || '{}').studyData || {};
+    const todaySecs = sd[today()] || 0;
+    const totalSecs = Object.values(sd).reduce((a, v) => a + v, 0);
+    const goalH = parseFloat(localStorage.getItem('tisa_daily_goal') || '7');
+    const goalPct = Math.min(100, Math.round((todaySecs / (goalH * 3600)) * 100));
+
+    // Streak
+    let streak = 0;
+    const d = new Date();
+    while (true) {
+      const k = d.toISOString().slice(0, 10);
+      if ((sd[k] || 0) > 0) { streak++; d.setDate(d.getDate() - 1); } else break;
+    }
+
+    // Tasks
+    const todos = JSON.parse(localStorage.getItem('tisa_data') || '{}').todos || [];
+    const doneTasks = todos.filter(t => t.done).length;
+
+    // XP
+    const xp = Math.floor(totalSecs / 60);
+
+    // Badges
+    const badges = Object.keys(JSON.parse(localStorage.getItem('tisa_v2_badges') || '{}')).length;
+
+    // Stats bar
+    document.getElementById('sb-today').textContent = fmtSecs(todaySecs);
+    document.getElementById('sb-streak').textContent = streak + ' 🔥';
+    document.getElementById('sb-total').textContent = fmtSecs(totalSecs);
+    document.getElementById('sb-tasks').textContent = doneTasks;
+    document.getElementById('sb-goal').textContent = goalPct + '%';
+
+    // Live card
+    document.getElementById('ls-today').textContent = fmtSecs(todaySecs);
+    document.getElementById('ls-streak').textContent = streak;
+    document.getElementById('ls-xp').textContent = xp.toLocaleString();
+    document.getElementById('ls-badges').textContent = badges;
+  } catch(e) {}
+}
+loadStats();
+
+// ── PWA INSTALL ──
+document.addEventListener('tisa:installable', () => {
+  document.getElementById('install-banner').style.display = 'flex';
+  document.getElementById('install-btn-hero').style.display = 'block';
+});
+</script>
+</body>
+</html>

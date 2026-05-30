@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Study Schedule — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.subject-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border2)}
+.subject-row:last-child{border-bottom:none}
+.subject-tag{font-size:10px;font-weight:800;background:var(--pglow);color:var(--primary);border-radius:20px;padding:2px 8px}
+.schedule-day{background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:18px;margin-bottom:12px;animation:fadeUp .3s ease}
+.schedule-day-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px}
+.day-name{font-size:14px;font-weight:900;color:var(--ink);font-family:var(--font-head)}
+.day-date{font-size:11px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace}
+.day-total{font-size:11px;font-weight:800;color:var(--primary);background:var(--pglow);padding:3px 10px;border-radius:20px}
+.session-row{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--border2)}
+.session-row:last-child{border-bottom:none}
+.session-time{font-size:11px;font-weight:800;color:var(--ink3);font-family:'Space Mono',monospace;width:44px;flex-shrink:0;padding-top:2px}
+.session-dot{width:10px;height:10px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:4px}
+.session-body{flex:1;min-width:0}
+.session-subject{font-size:13px;font-weight:800;color:var(--ink)}
+.session-topic{font-size:11px;color:var(--ink2);margin-top:2px;line-height:1.4}
+.session-dur{font-size:10px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace;margin-top:3px}
+.session-type{font-size:9px;font-weight:800;padding:2px 7px;border-radius:10px;margin-top:3px;display:inline-block}
+.type-study{background:var(--pglow);color:var(--primary)}
+.type-revision{background:color-mix(in srgb,var(--warn) 12%,transparent);color:var(--warn)}
+.type-practice{background:color-mix(in srgb,var(--success) 12%,transparent);color:var(--success)}
+.type-break{background:var(--bg2);color:var(--ink3)}
+.exam-tag{display:inline-flex;align-items:center;gap:4px;background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);font-size:10px;font-weight:800;padding:3px 9px;border-radius:20px}
+.add-subject-btn{border:1.5px dashed var(--border);background:none;border-radius:12px;padding:10px;width:100%;color:var(--ink3);font-size:13px;font-weight:700;cursor:pointer;transition:all .18s;font-family:inherit}
+.add-subject-btn:hover{border-color:var(--primary);color:var(--primary);background:var(--pglow)}
+.week-summary{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:20px}
+.day-pill{padding:8px 12px;border-radius:12px;background:var(--bg2);border:1.5px solid var(--border2);text-align:center;cursor:pointer;transition:all .18s}
+.day-pill.active{background:var(--pglow);border-color:var(--primary)}
+.day-pill.exam-day{background:color-mix(in srgb,var(--danger) 10%,transparent);border-color:var(--danger)}
+.day-pill-name{font-size:11px;font-weight:800;color:var(--ink)}
+.day-pill-date{font-size:9px;font-weight:700;color:var(--ink3);font-family:'Space Mono',monospace}
+.day-pill-hours{font-size:10px;font-weight:700;color:var(--primary)}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div>
+      <h1>📅 AI Study Schedule Builder</h1>
+      <p>Tell the AI your exams and availability — get a full optimised week plan</p>
+    </div>
+  </div>
+
+  <!-- SETUP -->
+  <div id="setup-panel">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+
+      <!-- Subjects & Exams -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">📚</span> Subjects & Exam Dates</div>
+        <div id="subjects-list"></div>
+        <button class="add-subject-btn" onclick="addSubjectRow()" style="margin-top:10px">+ Add Subject / Exam</button>
+      </div>
+
+      <!-- Availability -->
+      <div class="card">
+        <div class="card-title"><span class="card-title-icon">⏰</span> Your Availability</div>
+        <div class="input-group">
+          <label class="input-label">Daily study hours available</label>
+          <select class="input select" id="daily-hours">
+            <option value="2">2 hours / day</option>
+            <option value="3">3 hours / day</option>
+            <option value="4" selected>4 hours / day</option>
+            <option value="5">5 hours / day</option>
+            <option value="6">6 hours / day</option>
+            <option value="8">8 hours / day</option>
+            <option value="10">10 hours / day</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Schedule start date</label>
+          <input class="input" type="date" id="start-date">
+        </div>
+        <div class="input-group">
+          <label class="input-label">Days to plan</label>
+          <select class="input select" id="plan-days">
+            <option value="7" selected>7 days (1 week)</option>
+            <option value="14">14 days (2 weeks)</option>
+            <option value="21">21 days (3 weeks)</option>
+            <option value="30">30 days (1 month)</option>
+          </select>
+        </div>
+        <div class="input-group">
+          <label class="input-label">Preferred study sessions</label>
+          <select class="input select" id="session-pref">
+            <option value="morning">Morning person (6AM–12PM)</option>
+            <option value="afternoon" selected>Afternoon (12PM–6PM)</option>
+            <option value="evening">Evening (6PM–10PM)</option>
+            <option value="flexible">Flexible — AI decides</option>
+          </select>
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Study style</label>
+          <select class="input select" id="study-style">
+            <option value="balanced">Balanced — equal time per subject</option>
+            <option value="weak-first">Weak subjects first</option>
+            <option value="exam-priority">Exam proximity priority</option>
+            <option value="pomodoro">Pomodoro blocks (25+5)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Additional context -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="card-title-icon">💬</span> Extra Context (optional)</div>
+      <textarea class="input" id="extra-context" rows="3" maxlength="500"
+        placeholder="e.g. I'm weak in Organic Chemistry, I have coaching 3–5PM on weekdays, I need 1 hour daily for revision..."></textarea>
+    </div>
+
+    <button class="btn btn-primary btn-lg" onclick="buildSchedule()" style="width:100%">
+      🗓️ Build My Schedule
+    </button>
+  </div>
+
+  <!-- GENERATING -->
+  <div class="card" id="generating-card" style="display:none;text-align:center;padding:48px">
+    <div class="ai-thinking" style="justify-content:center;margin-bottom:12px">
+      <div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div>
+    </div>
+    <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">Building your personalised schedule...</div>
+    <div style="font-size:12px;color:var(--ink3)" id="gen-status2">Analysing exam dates and priorities</div>
+  </div>
+
+  <!-- SCHEDULE OUTPUT -->
+  <div id="schedule-panel" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+      <h2 style="margin:0">Your Study Plan</h2>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm" onclick="exportSchedule()">📤 Export</button>
+        <button class="btn btn-ghost btn-sm" onclick="newSchedule()">← Rebuild</button>
+      </div>
+    </div>
+
+    <!-- Week summary pills -->
+    <div class="week-summary" id="week-pills"></div>
+
+    <!-- Day-by-day schedule -->
+    <div id="schedule-days"></div>
+
+    <!-- Weekly stats -->
+    <div class="card" id="schedule-stats" style="margin-top:16px">
+      <div class="card-title"><span class="card-title-icon">📊</span> Week Summary</div>
+      <div class="stat-grid" id="stats-grid"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+let _subjects = [];
+let _schedule = null;
+
+// Init date
+document.getElementById('start-date').value = window.today ? window.today() : new Date().toISOString().slice(0,10);
+
+// Default subjects
+const defaultSubjects = ['Physics','Chemistry','Mathematics','Biology'];
+defaultSubjects.forEach(s => addSubjectRow(s));
+
+function addSubjectRow(name = '') {
+  const id = 'subj-' + Date.now() + Math.random().toString(36).slice(2,6);
+  const row = document.createElement('div');
+  row.className = 'subject-row';
+  row.id = id;
+  row.innerHTML = `
+    <input class="input" placeholder="Subject name" value="${_esc(name)}" maxlength="40"
+      style="flex:1;padding:8px 10px;font-size:13px" data-field="name">
+    <select class="input select" data-field="priority" style="width:90px;padding:8px 6px;font-size:11px">
+      <option value="high">🔴 High</option>
+      <option value="medium" selected>🟡 Mid</option>
+      <option value="low">🟢 Low</option>
+    </select>
+    <input class="input" type="date" data-field="exam" style="width:130px;padding:8px 8px;font-size:11px"
+      placeholder="Exam date" title="Exam date (optional)">
+    <button onclick="removeSubjectRow('${id}')" style="background:none;border:none;cursor:pointer;color:var(--danger);font-size:16px;padding:0 4px;line-height:1">×</button>`;
+  document.getElementById('subjects-list').appendChild(row);
+}
+window.addSubjectRow = addSubjectRow;
+
+window.removeSubjectRow = function(id) {
+  document.getElementById(id)?.remove();
+};
+
+function getSubjects() {
+  return [...document.querySelectorAll('.subject-row')].map(row => ({
+    name: row.querySelector('[data-field="name"]')?.value?.trim() || '',
+    priority: row.querySelector('[data-field="priority"]')?.value || 'medium',
+    examDate: row.querySelector('[data-field="exam"]')?.value || ''
+  })).filter(s => s.name);
+}
+
+window.buildSchedule = async function() {
+  const subjects = getSubjects();
+  if (!subjects.length) { toast('Add at least one subject first'); return; }
+
+  const dailyHours = document.getElementById('daily-hours').value;
+  const startDate = document.getElementById('start-date').value;
+  const planDays = document.getElementById('plan-days').value;
+  const sessionPref = document.getElementById('session-pref').value;
+  const studyStyle = document.getElementById('study-style').value;
+  const extra = document.getElementById('extra-context').value.trim();
+
+  document.getElementById('setup-panel').style.display = 'none';
+  document.getElementById('generating-card').style.display = 'block';
+
+  const statusMsgs = ['Analysing exam dates','Calculating subject priorities','Distributing study sessions','Adding revision blocks','Optimising schedule...'];
+  let si = 0;
+  const statusTimer = setInterval(() => {
+    document.getElementById('gen-status2').textContent = statusMsgs[si++ % statusMsgs.length];
+  }, 1500);
+
+  const subjectStr = subjects.map(s =>
+    `- ${s.name} (priority: ${s.priority}${s.examDate ? ', exam: '+s.examDate : ''})`
+  ).join('\n');
+
+  const prompt = `Create a detailed study schedule for a student with the following details:
+
+Subjects:
+${subjectStr}
+
+Schedule parameters:
+- Daily hours available: ${dailyHours} hours
+- Start date: ${startDate}
+- Plan duration: ${planDays} days
+- Preferred study time: ${sessionPref}
+- Study style: ${studyStyle}
+${extra ? `- Additional context: ${extra}` : ''}
+
+Rules:
+1. Distribute subjects based on priority and exam proximity
+2. Include short breaks (10-15 min) after every 90 min
+3. Add revision sessions 2-3 days before exams
+4. Vary session types: Study (new content), Revision, Practice (problems/tests), Break
+5. Keep sessions realistic: 45-90 min each
+6. Include at least one lighter day per week
+7. Session times should be realistic for the preference (morning/afternoon/evening)
+
+Respond ONLY with valid JSON, no markdown:
+{
+  "days": [
+    {
+      "date": "YYYY-MM-DD",
+      "dayName": "Monday",
+      "sessions": [
+        {
+          "time": "9:00 AM",
+          "subject": "Physics",
+          "topic": "Thermodynamics - Laws",
+          "duration": 90,
+          "type": "study",
+          "notes": "Focus on first and second law"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "totalHours": 42,
+    "subjectBreakdown": {"Physics": 10, "Chemistry": 8},
+    "advice": "Prioritise..."
+  }
+}`;
+
+  try {
+    const data = await window.tisaAIJson(prompt);
+    clearInterval(statusTimer);
+    _schedule = data;
+    renderSchedule(data);
+  } catch(e) {
+    clearInterval(statusTimer);
+    document.getElementById('generating-card').style.display = 'none';
+    document.getElementById('setup-panel').style.display = 'block';
+    toast('❌ ' + (e.message || 'Failed to build schedule'));
+  }
+};
+
+function renderSchedule(data) {
+  document.getElementById('generating-card').style.display = 'none';
+  document.getElementById('schedule-panel').style.display = 'block';
+
+  // Week pills
+  const pillsEl = document.getElementById('week-pills');
+  pillsEl.innerHTML = (data.days || []).map((day, i) => {
+    const totalMins = (day.sessions || []).reduce((a, s) => a + (s.duration || 0), 0);
+    const hrs = (totalMins / 60).toFixed(1);
+    const hasExam = (day.sessions || []).some(s => s.type === 'exam');
+    return `<div class="day-pill ${hasExam ? 'exam-day' : ''}" onclick="scrollToDay('day-${i}')">
+      <div class="day-pill-name">${_esc(day.dayName || '')}</div>
+      <div class="day-pill-date">${_esc(day.date || '')}</div>
+      <div class="day-pill-hours">${hrs}h</div>
+    </div>`;
+  }).join('');
+
+  // Day cards
+  const daysEl = document.getElementById('schedule-days');
+  daysEl.innerHTML = (data.days || []).map((day, i) => {
+    const totalMins = (day.sessions || []).reduce((a, s) => a + (s.duration || 0), 0);
+    const hrs = Math.floor(totalMins / 60), mins = totalMins % 60;
+    const timeStr = hrs > 0 ? `${hrs}h ${mins > 0 ? mins + 'm' : ''}` : `${mins}m`;
+
+    const sessions = (day.sessions || []).map(s => {
+      const typeClass = { study: 'type-study', revision: 'type-revision', practice: 'type-practice', break: 'type-break' }[s.type] || 'type-study';
+      const typeLabel = { study: 'Study', revision: 'Revision', practice: 'Practice', break: 'Break', exam: '📝 Exam' }[s.type] || s.type;
+      return `<div class="session-row">
+        <div class="session-time">${_esc(s.time || '')}</div>
+        <div class="session-dot" style="${s.type === 'break' ? 'background:var(--bg3)' : ''}"></div>
+        <div class="session-body">
+          <div class="session-subject">${_esc(s.subject || '')}</div>
+          <div class="session-topic">${_esc(s.topic || '')}</div>
+          <div class="session-dur">${s.duration || 0} min</div>
+          <span class="session-type ${typeClass}">${typeLabel}</span>
+          ${s.notes ? `<div style="font-size:10px;color:var(--ink3);margin-top:3px;font-style:italic">${_esc(s.notes)}</div>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+
+    return `<div class="schedule-day" id="day-${i}">
+      <div class="schedule-day-header">
+        <div>
+          <div class="day-name">${_esc(day.dayName || '')} <span style="font-weight:400;font-size:12px;color:var(--ink3)">${_esc(day.date || '')}</span></div>
+        </div>
+        <div class="day-total">⏱ ${timeStr}</div>
+      </div>
+      ${sessions || '<div style="font-size:12px;color:var(--ink3);font-style:italic">Rest day</div>'}
+    </div>`;
+  }).join('');
+
+  // Stats
+  const summary = data.summary || {};
+  const statsEl = document.getElementById('stats-grid');
+  statsEl.innerHTML = `
+    <div class="stat-box"><div class="stat-num">${summary.totalHours || 0}h</div><div class="stat-lbl">Total Study</div></div>
+    <div class="stat-box"><div class="stat-num">${data.days?.length || 0}</div><div class="stat-lbl">Days Planned</div></div>
+    <div class="stat-box"><div class="stat-num">${data.days?.reduce((a, d) => a + (d.sessions?.length || 0), 0) || 0}</div><div class="stat-lbl">Sessions</div></div>`;
+  if (summary.advice) {
+    statsEl.insertAdjacentHTML('afterend', `<div style="font-size:12px;color:var(--ink2);margin-top:12px;line-height:1.7;padding:12px;background:var(--bg);border-radius:12px">💡 ${_esc(summary.advice)}</div>`);
+  }
+}
+
+window.scrollToDay = function(id) {
+  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.newSchedule = function() {
+  document.getElementById('schedule-panel').style.display = 'none';
+  document.getElementById('setup-panel').style.display = 'block';
+};
+
+window.exportSchedule = function() {
+  if (!_schedule) return;
+  const text = (_schedule.days || []).map(day => {
+    const sessions = (day.sessions || []).map(s => `  ${s.time} — ${s.subject}: ${s.topic} (${s.duration}min, ${s.type})`).join('\n');
+    return `\n${day.dayName} ${day.date}\n${'─'.repeat(30)}\n${sessions}`;
+  }).join('\n');
+  const blob = new Blob([`TISA Study Schedule\n${'═'.repeat(40)}${text}`], { type: 'text/plain' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'tisa-schedule.txt'; a.click();
+  toast('Schedule exported!');
+};
+
+window.requireAuth(null, () => { toast('Tip: Sign in to save your schedule'); });
+</script>
+</body>
+</html>

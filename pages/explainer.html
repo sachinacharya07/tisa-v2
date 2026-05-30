@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concept Explainer — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.explain-card{background:var(--surface);border:1.5px solid var(--border);border-radius:20px;padding:22px;margin-bottom:14px;animation:fadeUp .3s ease}
+.explain-mode-btn{padding:10px 18px;border-radius:12px;font-size:12px;font-weight:800;border:1.5px solid var(--border);background:var(--bg);color:var(--ink2);cursor:pointer;transition:all .15s;font-family:inherit}
+.explain-mode-btn.active{border-color:var(--primary);background:var(--pglow);color:var(--primary)}
+.concept-bubble{background:var(--pglow);border:1.5px solid color-mix(in srgb,var(--primary) 30%,transparent);border-radius:16px;padding:14px 18px;margin-bottom:12px;font-size:13px;color:var(--ink);line-height:1.8}
+.concept-bubble strong{font-weight:800;color:var(--primary)}
+.concept-bubble em{color:var(--ink2);font-style:italic}
+.history-item{padding:12px 14px;border-bottom:1px solid var(--border2);cursor:pointer;transition:background .15s}
+.history-item:hover{background:var(--bg2)}
+.history-item:last-child{border-bottom:none}
+.timer-widget{background:var(--bg);border:1.5px solid var(--border2);border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.timer-display{font-family:'Space Mono',monospace;font-size:22px;font-weight:900;color:var(--primary)}
+.quick-topics{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.quick-topic-btn{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;background:var(--bg2);color:var(--ink2);border:1px solid var(--border2);cursor:pointer;transition:all .15s;font-family:inherit}
+.quick-topic-btn:hover{background:var(--pglow);border-color:var(--primary);color:var(--primary)}
+.explain-output{min-height:120px}
+.follow-up-chip{padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700;border:1.5px solid var(--border);background:var(--bg);color:var(--primary);cursor:pointer;transition:all .15s;font-family:inherit;text-align:left}
+.follow-up-chip:hover{background:var(--pglow);border-color:var(--primary)}
+.source-badge{font-size:9px;font-weight:800;background:var(--bg2);color:var(--ink3);padding:2px 7px;border-radius:10px;display:inline-block}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap" style="max-width:750px">
+  <div class="page-header">
+    <div>
+      <h1>💡 Concept Explainer</h1>
+      <p>Instant explanations while you study — ask anything about any topic</p>
+    </div>
+  </div>
+
+  <!-- Timer widget (syncs with main app) -->
+  <div class="timer-widget">
+    <div>
+      <div style="font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:2px;margin-bottom:3px">Current Study Session</div>
+      <div class="timer-display" id="sync-timer">00:00:00</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:11px;font-weight:700;color:var(--ink3)" id="sync-subject">General</div>
+      <div style="font-size:10px;color:var(--ink3);margin-top:2px">synced from TISA timer</div>
+    </div>
+  </div>
+
+  <!-- Explanation modes -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title" style="margin-bottom:10px"><span class="card-title-icon">⚙️</span> Explanation Style</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="explain-mode-btn active" data-mode="simple" onclick="setMode('simple',this)">🧒 Simple</button>
+      <button class="explain-mode-btn" data-mode="detailed" onclick="setMode('detailed',this)">📖 Detailed</button>
+      <button class="explain-mode-btn" data-mode="visual" onclick="setMode('visual',this)">🎨 Visual/Analogy</button>
+      <button class="explain-mode-btn" data-mode="exam" onclick="setMode('exam',this)">📝 Exam-focused</button>
+      <button class="explain-mode-btn" data-mode="2min" onclick="setMode('2min',this)">⚡ 2-minute</button>
+    </div>
+  </div>
+
+  <!-- Quick topics -->
+  <div class="card" style="margin-bottom:16px">
+    <div class="card-title" style="margin-bottom:10px"><span class="card-title-icon">⚡</span> Quick Ask</div>
+    <div class="quick-topics" id="quick-topics">
+      <button class="quick-topic-btn" onclick="quickAsk('What is Newton\'s second law?')">Newton's 2nd Law</button>
+      <button class="quick-topic-btn" onclick="quickAsk('Explain the cell cycle')">Cell Cycle</button>
+      <button class="quick-topic-btn" onclick="quickAsk('What is integration in calculus?')">Integration</button>
+      <button class="quick-topic-btn" onclick="quickAsk('Explain electronegativity')">Electronegativity</button>
+      <button class="quick-topic-btn" onclick="quickAsk('What is GDP?')">GDP</button>
+    </div>
+
+    <!-- Main input -->
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input class="input" id="concept-input" placeholder="Ask anything... e.g. 'Explain photosynthesis like I'm 15'" maxlength="300"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();explainConcept()}" style="flex:1">
+      <select class="input select" id="subject-context" style="width:130px;flex-shrink:0">
+        <option value="">Any subject</option>
+        <option>Physics</option><option>Chemistry</option><option>Biology</option>
+        <option>Mathematics</option><option>History</option><option>English</option>
+        <option>Economics</option><option>Computer Science</option>
+      </select>
+      <button class="btn btn-primary" id="explain-btn" onclick="explainConcept()">Ask</button>
+    </div>
+  </div>
+
+  <!-- Output -->
+  <div id="output-area">
+    <div class="explain-card" id="welcome-card">
+      <div style="font-size:28px;margin-bottom:10px">👋</div>
+      <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">Ready to explain anything</div>
+      <div style="font-size:13px;color:var(--ink2);line-height:1.7">Ask me to explain a concept, clarify something confusing, or break down a tough topic. I'll adapt to your chosen style — simple, detailed, or exam-focused.</div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="card" style="margin-top:20px" id="history-card" style="display:none">
+    <div class="card-title" style="margin-bottom:0"><span class="card-title-icon">🕐</span> Session History
+      <button class="btn btn-ghost btn-sm" onclick="clearHistory()" style="margin-left:auto">Clear</button>
+    </div>
+    <div id="history-list"></div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+let _mode = 'simple';
+let _history = [];
+let _timerInterval;
+
+const MODE_PROMPTS = {
+  simple: 'Explain this to a 15-year-old student. Use simple words, relatable examples, and short sentences. Maximum 150 words.',
+  detailed: 'Give a thorough explanation with definitions, mechanisms, examples, and common misconceptions. Use structured paragraphs.',
+  visual: 'Explain using vivid analogies, mental images, and comparisons to everyday things. Make it memorable.',
+  exam: 'Explain in an exam-focused way: key definition, important points to remember, common exam questions about this, and typical mistakes students make.',
+  '2min': 'Give a fast, punchy 2-minute explanation. Bullet points. Only the most essential facts. Maximum 100 words.'
+};
+
+window.setMode = function(mode, btn) {
+  _mode = mode;
+  document.querySelectorAll('.explain-mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+};
+
+window.quickAsk = function(q) {
+  document.getElementById('concept-input').value = q;
+  explainConcept();
+};
+
+// Sync timer from localStorage
+function syncTimer() {
+  try {
+    const st = JSON.parse(localStorage.getItem('tisa_timer') || '{}');
+    if (st.secs !== undefined) {
+      const s = parseInt(st.secs) || 0;
+      const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+      document.getElementById('sync-timer').textContent = `${pad(h)}:${pad(m)}:${pad(sec)}`;
+    }
+    if (st.sub) document.getElementById('sync-subject').textContent = st.sub;
+    // Update subject context
+    const sc = document.getElementById('subject-context');
+    if (st.sub && !sc.value) {
+      for (let i=0; i<sc.options.length; i++) {
+        if (sc.options[i].value === st.sub) { sc.selectedIndex = i; break; }
+      }
+    }
+  } catch(e) {}
+}
+_timerInterval = setInterval(syncTimer, 1000);
+syncTimer();
+
+window.explainConcept = async function() {
+  const q = document.getElementById('concept-input').value.trim();
+  if (!q) { toast('Enter a concept to explain'); return; }
+
+  const subject = document.getElementById('subject-context').value;
+  const subjectCtx = subject ? ` Context: ${subject} subject.` : '';
+
+  const btn = document.getElementById('explain-btn');
+  btn.disabled = true;
+  btn.classList.add('btn-loading');
+
+  // Create output card
+  const welcomeCard = document.getElementById('welcome-card');
+  if (welcomeCard) welcomeCard.style.display = 'none';
+
+  const cardId = 'exp-' + Date.now();
+  const card = document.createElement('div');
+  card.className = 'explain-card';
+  card.id = cardId;
+  card.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <div style="font-size:14px;font-weight:800;color:var(--ink);flex:1">${_esc(q)}</div>
+      <span class="badge badge-primary">${_esc(_mode)}</span>
+      ${subject ? `<span class="badge badge-neutral">${_esc(subject)}</span>` : ''}
+    </div>
+    <div class="explain-output">
+      <div class="ai-thinking"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div>
+    </div>`;
+  document.getElementById('output-area').insertBefore(card, document.getElementById('output-area').firstChild);
+
+  const prompt = `${MODE_PROMPTS[_mode]}
+
+Concept to explain: "${q}"${subjectCtx}
+
+Format your response with:
+- Clear explanation
+- A concrete example (mark with 📌)
+- One memory tip or mnemonic if helpful (mark with 🧠)
+- 2-3 follow-up questions a student might ask next (mark with ❓)
+
+Keep it focused and useful for exam preparation.`;
+
+  try {
+    const response = await window.tisaAI(prompt, 'You are a brilliant, patient tutor who loves making complex topics crystal clear. You adapt your style to each student.', { maxTokens: 600 });
+    const outputEl = card.querySelector('.explain-output');
+
+    // Parse and render
+    let html = '';
+    const lines = response.split('\n');
+    let followUps = [];
+
+    lines.forEach(line => {
+      const trimmed = line.trim();
+      if (!trimmed) { html += '<br>'; return; }
+      if (trimmed.startsWith('❓')) {
+        followUps.push(trimmed.replace(/^❓\s*/, '').replace(/^[-–•]\s*/, ''));
+      } else if (trimmed.startsWith('📌')) {
+        html += `<div style="background:color-mix(in srgb,var(--primary) 8%,transparent);border-left:3px solid var(--primary);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:12px;color:var(--ink2);line-height:1.6">${_esc(trimmed.replace(/^📌\s*/,''))}</div>`;
+      } else if (trimmed.startsWith('🧠')) {
+        html += `<div style="background:color-mix(in srgb,var(--warn) 10%,transparent);border-left:3px solid var(--warn);padding:8px 12px;border-radius:0 8px 8px 0;margin:10px 0;font-size:12px;color:var(--ink2);line-height:1.6">🧠 ${_esc(trimmed.replace(/^🧠\s*/,''))}</div>`;
+      } else if (trimmed.startsWith('**') && trimmed.endsWith('**')) {
+        html += `<div style="font-size:13px;font-weight:800;color:var(--ink);margin:8px 0 4px">${_esc(trimmed.replace(/\*\*/g,''))}</div>`;
+      } else if (trimmed.startsWith('- ') || trimmed.startsWith('• ')) {
+        html += `<div style="display:flex;gap:6px;font-size:13px;color:var(--ink);line-height:1.6;margin:3px 0"><span style="color:var(--primary);flex-shrink:0">▸</span>${_esc(trimmed.replace(/^[-•]\s*/,''))}</div>`;
+      } else {
+        html += `<p style="font-size:13px;color:var(--ink);line-height:1.7;margin:5px 0">${_esc(trimmed)}</p>`;
+      }
+    });
+
+    outputEl.innerHTML = `<div class="concept-bubble">${html}</div>`;
+
+    // Follow-up questions
+    if (followUps.length) {
+      const fuDiv = document.createElement('div');
+      fuDiv.innerHTML = `<div style="font-size:10px;font-weight:800;color:var(--ink3);text-transform:uppercase;letter-spacing:2px;margin:12px 0 8px">Follow-up questions</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${followUps.map(q => `<button class="follow-up-chip" onclick="window.quickAsk(${JSON.stringify(_esc(q))})">${_esc(q)}</button>`).join('')}</div>`;
+      card.appendChild(fuDiv);
+    }
+
+    // Add to history
+    _history.unshift({ q, mode: _mode, subject, ts: Date.now(), response: response.substring(0, 200) });
+    if (_history.length > 20) _history.pop();
+    renderHistory();
+
+    // Save to localStorage
+    try { localStorage.setItem('tisa_explain_history', JSON.stringify(_history)); } catch(e) {}
+
+  } catch(e) {
+    card.querySelector('.explain-output').innerHTML = `<div style="color:var(--danger);font-size:13px">❌ ${_esc(e.message || 'Failed to explain. Check your connection.')}</div>`;
+  }
+
+  btn.disabled = false;
+  btn.classList.remove('btn-loading');
+  document.getElementById('concept-input').value = '';
+  document.getElementById('concept-input').focus();
+};
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  const card = document.getElementById('history-card');
+  if (!_history.length) { if(card) card.style.display = 'none'; return; }
+  if(card) card.style.display = 'block';
+  list.innerHTML = _history.slice(0, 8).map(h => `
+    <div class="history-item" onclick="window.quickAsk('${_esc(h.q).replace(/'/g,"\\'")}')">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
+        <div style="font-size:12px;font-weight:700;color:var(--ink)">${_esc(h.q.substring(0,60))}${h.q.length>60?'…':''}</div>
+        <span class="source-badge">${_esc(h.mode)}</span>
+        ${h.subject ? `<span class="source-badge">${_esc(h.subject)}</span>` : ''}
+      </div>
+      <div style="font-size:11px;color:var(--ink3)">${new Date(h.ts).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div>
+    </div>`).join('');
+}
+
+window.clearHistory = function() {
+  _history = [];
+  localStorage.removeItem('tisa_explain_history');
+  renderHistory();
+};
+
+// Load history
+try {
+  _history = JSON.parse(localStorage.getItem('tisa_explain_history') || '[]');
+  renderHistory();
+} catch(e) {}
+</script>
+</body>
+</html>

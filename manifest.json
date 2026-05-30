@@ -1,0 +1,20 @@
+{
+  "name": "TISA — Track. Improve. Study. Ace.",
+  "short_name": "TISA",
+  "description": "AI-powered study companion with quiz generation, flashcards, analytics and more",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#f8f6f0",
+  "theme_color": "#5c7a3e",
+  "orientation": "any",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "categories": ["education", "productivity"],
+  "shortcuts": [
+    { "name": "Generate Quiz", "url": "/pages/quiz.html", "description": "AI quiz from your notes" },
+    { "name": "Study Flashcards", "url": "/pages/flashcards.html", "description": "Review your flashcard decks" },
+    { "name": "View Analytics", "url": "/pages/analytics.html", "description": "See your performance stats" }
+  ]
+}

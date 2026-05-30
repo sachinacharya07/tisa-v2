@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Flashcards — TISA</title>
+<link rel="stylesheet" href="../css/tisa.css">
+<style>
+.flashcard-scene{perspective:1000px;width:100%;max-width:480px;height:260px;margin:0 auto 20px;cursor:pointer}
+.flashcard{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,0,.2,1)}
+.flashcard.flipped{transform:rotateY(180deg)}
+.flashcard-face{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;border:1.5px solid var(--border)}
+.flashcard-front{background:var(--surface);box-shadow:0 8px 32px rgba(92,122,62,.12)}
+.flashcard-back{background:linear-gradient(135deg,var(--primary),var(--pd));color:#fff;transform:rotateY(180deg);box-shadow:0 8px 32px rgba(92,122,62,.3)}
+.card-q{font-size:17px;font-weight:800;color:var(--ink);line-height:1.4}
+.card-a{font-size:15px;font-weight:700;color:#fff;line-height:1.6}
+.card-hint{font-size:11px;font-weight:600;margin-top:10px;opacity:.7}
+.card-subject-badge{font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:2px;padding:3px 10px;border-radius:20px;background:var(--pglow);color:var(--primary);margin-bottom:10px}
+.card-subject-badge-back{background:rgba(255,255,255,.2);color:#fff}
+.deck-card{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;padding:16px;cursor:pointer;transition:all .18s}
+.deck-card:hover{border-color:var(--primary);transform:translateY(-2px);box-shadow:var(--shl)}
+.deck-name{font-size:14px;font-weight:800;color:var(--ink);margin-bottom:4px}
+.deck-meta{font-size:11px;color:var(--ink3);font-weight:600}
+.deck-progress{height:4px;background:var(--bg2);border-radius:20px;overflow:hidden;margin-top:8px}
+.deck-progress-fill{height:100%;background:var(--primary);border-radius:20px}
+.sm2-btn{padding:12px 20px;border-radius:14px;font-size:13px;font-weight:800;cursor:pointer;border:none;flex:1;font-family:inherit;transition:all .18s}
+.sm2-again{background:color-mix(in srgb,var(--danger) 15%,transparent);color:var(--danger)}
+.sm2-hard{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
+.sm2-good{background:color-mix(in srgb,var(--primary) 15%,transparent);color:var(--primary)}
+.sm2-easy{background:color-mix(in srgb,var(--success) 15%,transparent);color:var(--success)}
+.sm2-btn:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.card-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.progress-ring{transform:rotate(-90deg)}
+.generating-overlay{text-align:center;padding:40px;display:none}
+.generating-overlay.show{display:block}
+.tag-chip{padding:4px 10px;border-radius:20px;font-size:10px;font-weight:700;background:var(--bg2);color:var(--ink3);display:inline-block;margin:2px}
+</style>
+</head>
+<body>
+<nav class="tisa-nav">
+  <a href="../index.html" class="tisa-nav-logo">TISA</a>
+  <div class="tisa-nav-right">
+    <button class="btn btn-outline btn-sm" onclick="window.location.href='../index.html'">← App</button>
+  </div>
+</nav>
+
+<div class="page-wrap">
+  <div class="page-header">
+    <div>
+      <h1>🃏 AI Flashcards</h1>
+      <p>Generate, study, and master flashcards with spaced repetition (SM-2)</p>
+    </div>
+    <div class="page-header-actions">
+      <button class="btn btn-primary" onclick="showPanel('generate')">✨ Generate New</button>
+      <button class="btn btn-outline" onclick="showPanel('decks')">📚 My Decks</button>
+    </div>
+  </div>
+
+  <!-- GENERATE PANEL -->
+  <div id="panel-generate">
+    <div class="card">
+      <div class="card-title"><span class="card-title-icon">✨</span> Generate Flashcards from Text</div>
+      <div class="input-group">
+        <label class="input-label">Paste your chapter / notes (up to 6000 chars)</label>
+        <textarea class="input" id="gen-text" rows="7" maxlength="6000"
+          placeholder="Paste any text — textbook chapter, notes, definitions, formulas...&#10;&#10;Or just type a topic like 'Newton's Laws of Motion' and I'll generate from scratch."></textarea>
+        <div style="font-size:10px;color:var(--ink3);margin-top:3px" id="gen-char-count">0 / 6000</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Deck name</label>
+          <input class="input" id="gen-deck-name" placeholder="e.g. Physics Ch.5" maxlength="50">
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Subject</label>
+          <select class="input select" id="gen-subject">
+            <option value="General">General</option>
+            <option>Physics</option><option>Chemistry</option><option>Biology</option>
+            <option>Mathematics</option><option>History</option><option>English</option>
+            <option>Economics</option><option>Computer Science</option>
+          </select>
+        </div>
+        <div class="input-group" style="margin:0">
+          <label class="input-label">Number of cards</label>
+          <select class="input select" id="gen-count">
+            <option value="10">10 cards</option>
+            <option value="20" selected>20 cards</option>
+            <option value="30">30 cards</option>
+            <option value="50">50 cards</option>
+          </select>
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">Card type</label>
+        <div class="chips-row">
+          <button class="chip active" data-ctype="qa" onclick="setCardType('qa',this)">Q&amp;A Pairs</button>
+          <button class="chip" data-ctype="definition" onclick="setCardType('definition',this)">Definitions</button>
+          <button class="chip" data-ctype="formula" onclick="setCardType('formula',this)">Formulas</button>
+          <button class="chip" data-ctype="mixed" onclick="setCardType('mixed',this)">Mixed</button>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-lg" onclick="generateFlashcards()" style="width:100%;margin-top:8px">
+        ✨ Generate Flashcards
+      </button>
+    </div>
+
+    <!-- Generating state -->
+    <div class="card generating-overlay" id="gen-overlay">
+      <div class="ai-thinking" style="justify-content:center;margin-bottom:14px">
+        <div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div>
+      </div>
+      <div style="font-size:15px;font-weight:800;color:var(--ink);margin-bottom:6px">Creating your flashcards...</div>
+      <div style="font-size:12px;color:var(--ink3)" id="gen-status">Analysing text</div>
+    </div>
+  </div>
+
+  <!-- DECKS PANEL -->
+  <div id="panel-decks" style="display:none">
+    <div id="decks-empty" class="card" style="text-align:center;padding:40px;display:none">
+      <div style="font-size:36px;margin-bottom:10px">📭</div>
+      <h3>No decks yet</h3>
+      <p style="margin-bottom:16px;color:var(--ink3)">Generate your first flashcard deck above</p>
+      <button class="btn btn-primary" onclick="showPanel('generate')">✨ Generate Flashcards</button>
+    </div>
+    <div id="decks-grid" class="grid-auto"></div>
+  </div>
+
+  <!-- STUDY PANEL -->
+  <div id="panel-study" style="display:none">
+    <!-- Card nav -->
+    <div class="card-nav">
+      <button class="btn btn-ghost btn-sm" onclick="exitStudy()">← Back to Decks</button>
+      <div style="display:flex;align-items:center;gap:10px">
+        <svg width="36" height="36" viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="14" fill="none" stroke="var(--bg2)" stroke-width="3"/>
+          <circle cx="18" cy="18" r="14" fill="none" stroke="var(--primary)" stroke-width="3"
+            stroke-dasharray="88" id="study-ring" stroke-dashoffset="88" class="progress-ring" style="transition:stroke-dashoffset .4s"/>
+        </svg>
+        <div style="text-align:center">
+          <div style="font-size:14px;font-weight:900;color:var(--ink)" id="study-progress">0/0</div>
+          <div style="font-size:9px;font-weight:700;color:var(--ink3)">cards</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px">
+        <span class="badge badge-success" id="study-correct">✓ 0</span>
+        <span class="badge badge-danger" id="study-wrong">✗ 0</span>
+      </div>
+    </div>
+
+    <!-- Flashcard -->
+    <div class="flashcard-scene" id="card-scene" onclick="flipCard()">
+      <div class="flashcard" id="flashcard">
+        <div class="flashcard-face flashcard-front">
+          <span class="card-subject-badge" id="fc-subject">Subject</span>
+          <div class="card-q" id="fc-question">Loading...</div>
+          <div class="card-hint">Tap to reveal answer</div>
+        </div>
+        <div class="flashcard-face flashcard-back">
+          <span class="card-subject-badge card-subject-badge-back" id="fc-subject-back">Subject</span>
+          <div class="card-a" id="fc-answer">Answer</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Rate buttons (shown after flip) -->
+    <div id="rate-btns" style="display:none">
+      <div style="font-size:11px;font-weight:700;color:var(--ink3);text-align:center;margin-bottom:10px">How well did you know this?</div>
+      <div style="display:flex;gap:8px">
+        <button class="sm2-btn sm2-again" onclick="rateCard(0)">😰<br>Again</button>
+        <button class="sm2-btn sm2-hard" onclick="rateCard(1)">😅<br>Hard</button>
+        <button class="sm2-btn sm2-good" onclick="rateCard(3)">😊<br>Good</button>
+        <button class="sm2-btn sm2-easy" onclick="rateCard(5)">🚀<br>Easy</button>
+      </div>
+    </div>
+
+    <div id="rate-hint" style="text-align:center;padding:14px;font-size:12px;font-weight:700;color:var(--ink3)">
+      Tap the card to see the answer, then rate yourself
+    </div>
+
+    <!-- Session complete -->
+    <div id="session-complete" style="display:none">
+      <div class="card" style="text-align:center;padding:32px">
+        <div style="font-size:48px;margin-bottom:12px">🎉</div>
+        <h2>Session Complete!</h2>
+        <div class="stat-grid" style="margin:16px 0" id="session-stats"></div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+          <button class="btn btn-primary" onclick="reviewDue()">📚 Study Due Cards Again</button>
+          <button class="btn btn-outline" onclick="exitStudy()">Back to Decks</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tisa-toast"></div>
+
+<script type="module">
+import '../js/tisa.js';
+
+// ── STATE ──
+let _decks = {}; // { deckId: { name, subject, cards: [{ q, a, due, interval, ease, reps }] } }
+let _study = { deckId: null, queue: [], idx: 0, flipped: false, correct: 0, wrong: 0 };
+let _cardType = 'qa';
+
+const STORE_KEY = 'tisa_v2_flashcards';
+
+function loadDecks() {
+  try { _decks = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch(e) { _decks = {}; }
+}
+function saveDecks() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(_decks)); } catch(e) {}
+}
+
+// SM-2 algorithm
+function sm2(card, rating) {
+  // rating: 0=Again, 1=Hard, 3=Good, 5=Easy
+  let { interval = 1, ease = 2.5, reps = 0 } = card;
+  if (rating < 3) {
+    reps = 0; interval = 1;
+  } else {
+    reps++;
+    if (reps === 1) interval = 1;
+    else if (reps === 2) interval = 6;
+    else interval = Math.round(interval * ease);
+  }
+  ease = Math.max(1.3, ease + 0.1 - (5 - rating) * (0.08 + (5 - rating) * 0.02));
+  const due = new Date(); due.setDate(due.getDate() + interval);
+  return { ...card, interval, ease, reps, due: due.toISOString().slice(0, 10) };
+}
+
+window.setCardType = function(type, btn) {
+  _cardType = type;
+  document.querySelectorAll('[data-ctype]').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+};
+
+document.getElementById('gen-text').addEventListener('input', function() {
+  document.getElementById('gen-char-count').textContent = `${this.value.length} / 6000`;
+});
+
+window.generateFlashcards = async function() {
+  const text = document.getElementById('gen-text').value.trim();
+  const deckName = document.getElementById('gen-deck-name').value.trim() || 'New Deck';
+  const subject = document.getElementById('gen-subject').value;
+  const count = parseInt(document.getElementById('gen-count').value);
+
+  if (!text) { toast('Enter text or a topic to generate flashcards'); return; }
+
+  document.getElementById('gen-overlay').classList.add('show');
+  document.querySelector('#panel-generate .card:first-child').style.display = 'none';
+
+  const statusMsgs = ['Analysing text', 'Identifying key concepts', 'Creating Q&A pairs', 'Finalising cards'];
+  let si = 0;
+  const t = setInterval(() => {
+    document.getElementById('gen-status').textContent = statusMsgs[si++ % statusMsgs.length];
+  }, 1200);
+
+  const typeInstructions = {
+    qa: 'Create question and answer pairs that test understanding',
+    definition: 'Create "What is [term]?" questions with clear definitions',
+    formula: 'Create formula/equation cards with the formula on back',
+    mixed: 'Mix of definitions, Q&A, formula recall, and application questions'
+  };
+
+  const prompt = `Generate exactly ${count} flashcards from this study material.
+
+Material: """
+${text.substring(0, 4000)}
+"""
+
+Card style: ${typeInstructions[_cardType]}
+Subject: ${subject}
+
+Rules:
+- Front: clear, specific question (not too long, max 20 words)
+- Back: concise, accurate answer (max 40 words)
+- Cover the most important concepts
+- Vary the question types (recall, understanding, application)
+- No duplicate concepts
+
+Respond ONLY with valid JSON array, no markdown:
+[
+  {"q": "What is...", "a": "It is..."},
+  {"q": "Define...", "a": "..."}
+]`;
+
+  try {
+    const cards = await window.tisaAIJson(prompt);
+    clearInterval(t);
+
+    // Create deck with SM-2 init
+    const deckId = 'deck_' + Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+    _decks[deckId] = {
+      name: deckName, subject,
+      created: today,
+      cards: cards.map((c, i) => ({
+        id: i, q: c.q, a: c.a,
+        due: today, interval: 1, ease: 2.5, reps: 0
+      }))
+    };
+    saveDecks();
+
+    document.getElementById('gen-overlay').classList.remove('show');
+    document.querySelector('#panel-generate .card:first-child').style.display = 'block';
+    document.getElementById('gen-text').value = '';
+    document.getElementById('gen-char-count').textContent = '0 / 6000';
+
+    toast(`✅ Created ${cards.length} flashcards in "${deckName}"!`);
+    showPanel('decks');
+  } catch(e) {
+    clearInterval(t);
+    document.getElementById('gen-overlay').classList.remove('show');
+    document.querySelector('#panel-generate .card:first-child').style.display = 'block';
+    toast('❌ ' + (e.message || 'Failed to generate cards'));
+  }
+};
+
+function showPanel(name) {
+  ['generate','decks','study'].forEach(p => {
+    document.getElementById('panel-' + p).style.display = p === name ? 'block' : 'none';
+  });
+  if (name === 'decks') renderDecks();
+}
+window.showPanel = showPanel;
+
+function renderDecks() {
+  loadDecks();
+  const grid = document.getElementById('decks-grid');
+  const empty = document.getElementById('decks-empty');
+  const keys = Object.keys(_decks);
+  if (!keys.length) { empty.style.display = 'block'; grid.innerHTML = ''; return; }
+  empty.style.display = 'none';
+  const today = new Date().toISOString().slice(0, 10);
+  grid.innerHTML = keys.map(id => {
+    const deck = _decks[id];
+    const due = deck.cards.filter(c => !c.due || c.due <= today).length;
+    const mastered = deck.cards.filter(c => c.reps >= 3).length;
+    const pct = deck.cards.length ? Math.round((mastered / deck.cards.length) * 100) : 0;
+    return `<div class="deck-card" onclick="startStudy('${id}')">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div>
+          <div class="deck-name">${_esc(deck.name)}</div>
+          <div class="deck-meta">${deck.cards.length} cards · ${_esc(deck.subject)}</div>
+        </div>
+        ${due > 0 ? `<span class="badge badge-danger">${due} due</span>` : '<span class="badge badge-success">All caught up</span>'}
+      </div>
+      <div class="deck-progress" style="margin-top:10px">
+        <div class="deck-progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div style="font-size:10px;font-weight:700;color:var(--ink3);margin-top:4px">${pct}% mastered</div>
+      <div style="display:flex;gap:6px;margin-top:10px">
+        <button class="btn btn-primary btn-sm" onclick="event.stopPropagation();startStudy('${id}')" style="flex:1">📖 Study</button>
+        <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteDeck('${id}')">🗑</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+window.startStudy = function(deckId) {
+  loadDecks();
+  const deck = _decks[deckId];
+  if (!deck) { toast('Deck not found'); return; }
+  const today = new Date().toISOString().slice(0, 10);
+  // Study due cards first, then others
+  const due = deck.cards.filter(c => !c.due || c.due <= today);
+  const notDue = deck.cards.filter(c => c.due && c.due > today);
+  const queue = [...due, ...notDue.slice(0, Math.max(0, 20 - due.length))];
+  if (!queue.length) { toast('No cards to study right now!'); return; }
+
+  _study = { deckId, queue, idx: 0, flipped: false, correct: 0, wrong: 0 };
+  showPanel('study');
+  renderCard();
+};
+
+function renderCard() {
+  const { queue, idx } = _study;
+  const card = queue[idx];
+  if (!card) { showSessionComplete(); return; }
+
+  const deck = _decks[_study.deckId];
+  document.getElementById('flashcard').classList.remove('flipped');
+  document.getElementById('rate-btns').style.display = 'none';
+  document.getElementById('rate-hint').style.display = 'block';
+  document.getElementById('session-complete').style.display = 'none';
+  document.getElementById('card-scene').style.display = 'block';
+  _study.flipped = false;
+
+  document.getElementById('fc-subject').textContent = deck.subject;
+  document.getElementById('fc-subject-back').textContent = deck.subject;
+  document.getElementById('fc-question').textContent = card.q;
+  document.getElementById('fc-answer').textContent = card.a;
+  document.getElementById('study-progress').textContent = `${idx + 1}/${queue.length}`;
+  document.getElementById('study-correct').textContent = `✓ ${_study.correct}`;
+  document.getElementById('study-wrong').textContent = `✗ ${_study.wrong}`;
+
+  // Progress ring
+  const pct = idx / queue.length;
+  document.getElementById('study-ring').style.strokeDashoffset = 88 * (1 - pct);
+}
+
+window.flipCard = function() {
+  if (_study.flipped) return;
+  document.getElementById('flashcard').classList.add('flipped');
+  document.getElementById('rate-btns').style.display = 'flex';
+  document.getElementById('rate-hint').style.display = 'none';
+  _study.flipped = true;
+  haptic('light');
+};
+
+window.rateCard = function(rating) {
+  const card = _study.queue[_study.idx];
+  if (!card) return;
+  if (rating >= 3) _study.correct++; else _study.wrong++;
+  // Apply SM-2
+  const updated = sm2(card, rating);
+  const deck = _decks[_study.deckId];
+  const cardIdx = deck.cards.findIndex(c => c.id === card.id);
+  if (cardIdx >= 0) deck.cards[cardIdx] = updated;
+  saveDecks();
+  _study.idx++;
+  haptic(rating >= 3 ? 'success' : 'medium');
+  renderCard();
+};
+
+function showSessionComplete() {
+  document.getElementById('card-scene').style.display = 'none';
+  document.getElementById('rate-btns').style.display = 'none';
+  document.getElementById('rate-hint').style.display = 'none';
+  document.getElementById('session-complete').style.display = 'block';
+  const total = _study.queue.length;
+  const pct = total ? Math.round((_study.correct / total) * 100) : 0;
+  document.getElementById('session-stats').innerHTML = `
+    <div class="stat-box"><div class="stat-num" style="color:var(--success)">${_study.correct}</div><div class="stat-lbl">Correct</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:var(--danger)">${_study.wrong}</div><div class="stat-lbl">Wrong</div></div>
+    <div class="stat-box"><div class="stat-num">${pct}%</div><div class="stat-lbl">Score</div></div>`;
+}
+
+window.reviewDue = function() { startStudy(_study.deckId); };
+window.exitStudy = function() { showPanel('decks'); };
+
+window.deleteDeck = function(id) {
+  if (!confirm('Delete this deck? This cannot be undone.')) return;
+  delete _decks[id]; saveDecks(); renderDecks();
+};
+
+// Init
+loadDecks();
+showPanel('generate');
+</script>
+</body>
+</html>
